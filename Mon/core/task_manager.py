@@ -30,7 +30,7 @@ class TaskManager:
         self.custom_tasks_enabled = og.config.get('custom_tasks', False)
         self.task_folder = None
         if self.custom_tasks_enabled:
-            self.task_folder = os.path.join(os.getcwd(), 'ok_tasks')
+            self.task_folder = os.path.join(os.getcwd(), 'monster-ww_tasks')
             if not os.path.exists(self.task_folder):
                 os.makedirs(self.task_folder)
         self.has_custom = self.custom_tasks_enabled or (self.task_folder and os.path.exists(self.task_folder))
@@ -369,7 +369,7 @@ class TaskManager:
             logger.info(f"Deleted task: {python_file}")
 
     def load_imported_tasks(self):
-        """Scan ok_import/ folder and load all valid imported scripts."""
+        """Scan monster-ww_import/ folder and load all valid imported scripts."""
         from Mon.core.script_packager import scan_import_folders
         imports = scan_import_folders()
         for imp in imports:
@@ -474,12 +474,12 @@ class TaskManager:
         elif not getattr(self, 'defer_plugin_validation', False):
             finish_plugin_update(file_name)
 
-        # Reload features if available (FeatureSet.process_data scans ok_import)
+        # Reload features if available (FeatureSet.process_data scans monster-ww_import)
         if entry.get('has_features', False):
             self._reload_features()
 
     def _reload_features(self):
-        """Trigger FeatureSet to reload data, which now includes ok_import scanning."""
+        """Trigger FeatureSet to reload data, which now includes monster-ww_import scanning."""
         if self.task_executor.feature_set is None:
             return
 
@@ -517,7 +517,7 @@ class TaskManager:
         folder = Path(imp['folder'] if imp else Path(get_ok_import_folder()) / file_name).resolve()
         base = Path(get_ok_import_folder()).resolve()
         if folder.parent != base or folder.name != file_name:
-            raise ValueError('Plugin folder must be directly inside ok_import')
+            raise ValueError('Plugin folder must be directly inside monster-ww_import')
         change = stage_plugin_delete(file_name)
         return change
 

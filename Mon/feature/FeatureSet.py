@@ -143,8 +143,8 @@ class FeatureSet:
 
     def _feature_sources(self):
         yield self.coco_json, self.template_folder, None
-        yield os.path.join('ok_tasks', 'assets', 'coco_annotations.json'), os.path.join('ok_tasks', 'assets', 'templates'), None
-        import_dir = os.path.join(os.getcwd(), 'ok_import')
+        yield os.path.join('monster-ww_tasks', 'assets', 'coco_annotations.json'), os.path.join('monster-ww_tasks', 'assets', 'templates'), None
+        import_dir = os.path.join(os.getcwd(), 'monster-ww_import')
         if os.path.isdir(import_dir):
             for entry in sorted(os.listdir(import_dir)):
                 yield (os.path.join(import_dir, entry, 'assets', 'coco_annotations.json'),

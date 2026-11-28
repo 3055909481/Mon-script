@@ -27,7 +27,7 @@ def _paths(namespace, import_base=None):
     target = base / namespace
     for path in (staging, operation, target, operation / 'incoming', operation / 'previous'):
         if path.resolve() != path:
-            raise ValueError('Plugin paths must be directly inside ok_import without links')
+            raise ValueError('Plugin paths must be directly inside monster-ww_import without links')
     return base, operation, target
 
 

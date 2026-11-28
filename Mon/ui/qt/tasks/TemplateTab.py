@@ -523,7 +523,7 @@ class TemplateTab(QWidget):
         self.setObjectName("TemplateTab")
         self.template_tab_config = Config('template_tab', {
             'generate_label_enum': False,
-            'label_enum_relative_path': 'ok_tasks/LabelEnum.py'
+            'label_enum_relative_path': 'monster-ww_tasks/LabelEnum.py'
         })
         self.selected_image = None
         self.image_cards = []
@@ -980,7 +980,7 @@ class TemplateTab(QWidget):
         dlg.body.addSpacing(6)
         dlg.body.addWidget(Label(self.tr('Save To'), "strong", panel))
         debug = og.app.debug
-        radio_tasks = QRadioButton(self.tr('ok_tasks/assets (custom scripts)'), panel)
+        radio_tasks = QRadioButton(self.tr('monster-ww_tasks/assets (custom scripts)'), panel)
         radio_dev = None
         if debug:
             radio_dev = QRadioButton(self.tr('assets (standalone app)'), panel)
@@ -1009,7 +1009,7 @@ class TemplateTab(QWidget):
         dlg.body.addWidget(generate_label_enum_checkbox)
 
         enum_relative_path_input = QLineEdit(panel)
-        enum_relative_path_input.setPlaceholderText(self.tr('Relative path, e.g. ok_tasks/LabelEnum.py'))
+        enum_relative_path_input.setPlaceholderText(self.tr('Relative path, e.g. monster-ww_tasks/LabelEnum.py'))
         enum_relative_path_input.setText(saved_enum_relative_path)
         enum_relative_path_input.setEnabled(saved_generate_label_enum)
         dlg.body.addWidget(enum_relative_path_input)
@@ -1036,7 +1036,7 @@ class TemplateTab(QWidget):
         if not accepted:
             return
 
-        target_folder = os.path.abspath(os.path.join('ok_tasks', 'assets') if to_tasks else 'assets')
+        target_folder = os.path.abspath(os.path.join('monster-ww_tasks', 'assets') if to_tasks else 'assets')
         if split:
             target_folder = os.path.join(target_folder, 'templates')
         self.template_tab_config['generate_label_enum'] = generate_label_enum
@@ -1047,7 +1047,7 @@ class TemplateTab(QWidget):
             generate_label_enmu = self._normalize_label_enum_relative_path(enum_relative_path_text)
             if not generate_label_enmu:
                 from Mon.ui.qt.util.Alert import alert_error
-                alert_error(self.tr("Invalid relative path. Example: ok_tasks/LabelEnum.py"))
+                alert_error(self.tr("Invalid relative path. Example: monster-ww_tasks/LabelEnum.py"))
                 return
 
         try:

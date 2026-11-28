@@ -12,8 +12,8 @@ from Mon.util.logger import Logger
 logger = Logger.get_logger(__name__)
 
 MANIFEST_FILE = 'manifest.json'
-OK_TASKS_FOLDER = 'ok_tasks'
-OK_IMPORT_FOLDER = 'ok_import'
+OK_TASKS_FOLDER = 'monster-ww_tasks'
+OK_IMPORT_FOLDER = 'monster-ww_import'
 MAX_ARCHIVE_SIZE = 100 * 1024 * 1024
 MAX_ARCHIVE_MEMBERS = 10_000
 
@@ -27,7 +27,7 @@ def get_ok_import_folder():
 
 
 def load_manifest(folder=None):
-    """Load manifest.json from the given folder (default: ok_tasks)."""
+    """Load manifest.json from the given folder (default: monster-ww_tasks)."""
     if folder is None:
         folder = get_ok_tasks_folder()
     manifest_path = os.path.join(folder, MANIFEST_FILE)
@@ -41,7 +41,7 @@ def load_manifest(folder=None):
 
 
 def save_manifest(manifest, folder=None):
-    """Save manifest.json to the given folder (default: ok_tasks)."""
+    """Save manifest.json to the given folder (default: monster-ww_tasks)."""
     if folder is None:
         folder = get_ok_tasks_folder()
     os.makedirs(folder, exist_ok=True)
@@ -54,7 +54,7 @@ def save_manifest(manifest, folder=None):
 
 
 def get_task_files(folder=None):
-    """Get list of .py files in ok_tasks folder."""
+    """Get list of .py files in monster-ww_tasks folder."""
     if folder is None:
         folder = get_ok_tasks_folder()
     if not os.path.exists(folder):
@@ -158,7 +158,7 @@ def inspect_script_archive(archive_path, max_size=MAX_ARCHIVE_SIZE):
 
 def export_script(selected_files, file_name, script_name, version, task_folder=None, output_folder=None):
     """
-    Export selected tasks and ok_tasks contents as a .okscript file.
+    Export selected tasks and monster-ww_tasks contents as a .okscript file.
 
     Args:
         selected_files: list of .py filenames to include
@@ -171,7 +171,7 @@ def export_script(selected_files, file_name, script_name, version, task_folder=N
     """
     task_folder = os.path.abspath(task_folder or get_ok_tasks_folder())
     if not os.path.exists(task_folder):
-        return False, "ok_tasks folder does not exist", ""
+        return False, "monster-ww_tasks folder does not exist", ""
 
     # Save manifest
     manifest = {
@@ -249,7 +249,7 @@ def import_script(okscript_path, import_base=None, max_size=MAX_ARCHIVE_SIZE, pr
             manifest_data, prefix = _archive_manifest(zf, members)
             file_name = manifest_data['file_name']
 
-            # Extract to ok_import/<file_name>/
+            # Extract to monster-ww_import/<file_name>/
             import_base = os.path.abspath(import_base or get_ok_import_folder())
             os.makedirs(import_base, exist_ok=True)
             import_folder = os.path.join(import_base, file_name)
@@ -293,7 +293,7 @@ def import_script(okscript_path, import_base=None, max_size=MAX_ARCHIVE_SIZE, pr
 
 def scan_import_folders():
     """
-    Scan ok_import/ for all valid imported scripts.
+    Scan monster-ww_import/ for all valid imported scripts.
 
     Returns:
         list of dict: [{

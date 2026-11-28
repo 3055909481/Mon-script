@@ -116,7 +116,7 @@ def create_mcp_app(runner, token, port, request_exit=None):
         'Before creating or changing named image features, read get_skill("generate-templates"). '
         'Keep full screenshots and coco_annotations.json in ok_templates, author with '
         'CocoTemplateStore, and call generate_templates to export split features into '
-        'assets/templates (ok_tasks/assets/templates for custom scripts). Use find_feature '
+        'assets/templates (monster-ww_tasks/assets/templates for custom scripts). Use find_feature '
         'or find_one with original feature names; do not substitute hand-cropped runtime '
         'PNGs or a custom cv2.matchTemplate loader. Full ok_templates screenshots can also '
         'be used directly as regression-test fixtures with TaskTestCase.set_image or '
