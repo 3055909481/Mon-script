@@ -257,7 +257,7 @@ class GalleryPage(QWidget):
 
 def create_window() -> QWidget:
     window = GalleryPage()
-    window.setWindowTitle("Mon-script kit gallery")
+    window.setWindowTitle("Monster-ww kit gallery")
     window.setWindowIcon(icon("grid", "accent"))
     window.resize(QSize(1320, 1000))
     theme.install(window)

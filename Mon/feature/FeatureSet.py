@@ -815,7 +815,7 @@ def generate_templates(coco_json, target_folder=os.path.join('assets', 'template
             # Moving directly from TemporaryDirectory carries its private Windows
             # ACL into the export. Create a file in output so it inherits the
             # destination's permissions, then atomically replace the old crop.
-            fd, publish_path = tempfile.mkstemp(dir=output, prefix='.ok-template-', suffix='.tmp')
+            fd, publish_path = tempfile.mkstemp(dir=output, prefix='.monster-ww-template-', suffix='.tmp')
             os.close(fd)
             try:
                 shutil.copyfile(os.path.join(stage, filename), publish_path)

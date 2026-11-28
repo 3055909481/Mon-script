@@ -49,7 +49,7 @@ class TestLogPage(unittest.TestCase):
         self._folder = tempfile.TemporaryDirectory()
         self._config_folder = Config.config_folder
         Config.config_folder = self._folder.name
-        self.log_file = Path(self._folder.name) / "Mon-script.log"
+        self.log_file = Path(self._folder.name) / "Monster-ww-runtime.log"
 
     def tearDown(self):
         Config.config_folder = self._config_folder

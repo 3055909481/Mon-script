@@ -316,8 +316,8 @@ class WindowsScheduleManager:
     def __init__(self, config: Config = None):
         """初始化管理器"""
         # 根路径基于当前工作目录的文件夹名称
-        self.config = config or Config("main", default={"gui_title": "Mon-script"})
-        current_folder_name = self.config.get("gui_title", "Mon-script")
+        self.config = config or Config("main", default={"gui_title": "Monster-ww"})
+        current_folder_name = self.config.get("gui_title", "Monster-ww")
         self.SCHEDULE_ROOT_PATH = f"\\{current_folder_name}"
 
         self.cache = WindowsScheduleCache(config=self.config)
@@ -1222,7 +1222,7 @@ class WindowsScheduleManager:
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Date>2024-01-01T00:00:00</Date>
-    <Author>Mon-script</Author>
+    <Author>Monster-ww</Author>
     <Description>{description}</Description>
   </RegistrationInfo>
   <Triggers>

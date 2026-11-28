@@ -106,13 +106,13 @@ def create_mcp_app(runner, token, port, request_exit=None):
         from mcp.server import MCPServer
         from mcp.server.transport_security import TransportSecuritySettings
     except ImportError as error:
-        raise RuntimeError("The required MCP dependency is missing or incompatible. Reinstall this project's pinned Mon-script dependencies.") from error
+        raise RuntimeError("The required MCP dependency is missing or incompatible. Reinstall this project's pinned Monster-ww dependencies.") from error
 
-    mcp = MCPServer('Mon-script', instructions=(
-        'Call list_skills to discover packaged Mon-script instructions, then get_skill '
+    mcp = MCPServer('Monster-ww', instructions=(
+        'Call list_skills to discover packaged Monster-ww instructions, then get_skill '
         'with the relevant skill ID before working. Skills are also MCP resources. '
         'These skills are for the consuming application: its tasks, config, assets, '
-        'environment and tests, not for developing or publishing the Mon-script library. '
+        'environment and tests, not for developing or publishing the Monster-ww library. '
         'Before creating or changing named image features, read get_skill("generate-templates"). '
         'Keep full screenshots and coco_annotations.json in ok_templates, author with '
         'CocoTemplateStore, and call generate_templates to export split features into '
@@ -207,7 +207,7 @@ def create_mcp_app(runner, token, port, request_exit=None):
 
     @mcp.tool()
     async def exit_process(reason: str) -> dict[str, Any]:
-        """Exit this Mon-script runtime when state cannot be reset or a restart is needed.
+        """Exit this Monster-ww runtime when state cannot be reset or a restart is needed.
 
         Requires a nonempty diagnostic reason. Returns the current process PID
         and schedules shutdown, including forced termination if cleanup hangs.
@@ -304,7 +304,7 @@ class LocalMcpServer:
             app = create_mcp_app(self.runner, self.token, self.port, self.exit_process)
             import uvicorn
             # uvicorn's default log_config goes through dictConfig, which closes every
-            # existing handler in the process, including the Mon-script.log file handler.
+            # existing handler in the process, including the Monster-ww.log file handler.
             self._server = uvicorn.Server(uvicorn.Config(
                 app, host='127.0.0.1', port=self.port, log_level='warning', access_log=False,
                 log_config=None, timeout_graceful_shutdown=5))

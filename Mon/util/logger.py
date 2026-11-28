@@ -175,7 +175,7 @@ class CommunicateHandler(logging.Handler):
         self.communicate.log.emit(record.levelno, log_message)
 
 
-def config_logger(config=None, name='Mon-script'):
+def config_logger(config=None, name='Monster-ww-runtime'):
     global _file_listener, _file_handler, _queue_handler
 
     # Stop new records entering the old queue before draining and closing its

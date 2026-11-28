@@ -8,7 +8,7 @@ logger = Logger.get_logger(__name__)
 
 
 SET_MEDIA_MUTED = """muted => {
-    const key = Symbol.for('Mon-script.background-audio');
+    const key = Symbol.for('Monster-ww.background-audio');
     if (!window[key]) {
         const saved = new Map();
         const state = {active: false};

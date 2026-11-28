@@ -166,7 +166,7 @@ def download_plugin(asset, session=None):
     parsed = urlparse(url)
     if parsed.scheme != 'https' or parsed.netloc.lower() != 'github.com':
         raise ValueError('Invalid GitHub release download URL')
-    temporary = tempfile.TemporaryDirectory(prefix='ok-plugin-')
+    temporary = tempfile.TemporaryDirectory(prefix='monster-ww-plugin-')
     path = Path(temporary.name) / ('plugin' + Path(asset['name']).suffix.lower())
     try:
         with client.get(url, stream=True, timeout=(10, 30)) as response:

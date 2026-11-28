@@ -107,10 +107,10 @@ def _schedule_root_path() -> str:
         from Mon import og
 
         config = getattr(og, "config", None) or {}
-        gui_title = config.get("gui_title", "Mon-script")
+        gui_title = config.get("gui_title", "Monster-ww")
         return f"\\{gui_title}"
     except Exception:
-        return "\\Mon-script"
+        return "\\Monster-ww"
 
 
 def _is_own_task_path(path: str, root_path: str) -> bool:

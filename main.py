@@ -1,4 +1,4 @@
-"""Start the Mon-script GUI from this checkout with a demo config, for manual UI testing.
+"""Start the Monster-ww GUI from this checkout with a demo config, for manual UI testing.
 
     .venv\\Scripts\\python.exe main.py
 
@@ -20,7 +20,7 @@ class DemoTask(BaseTask):
         self.support_schedule_task = True
         self.default_config.update({
             'Repeat': 3,
-            'Message': 'Hello from Mon-script',
+            'Message': 'Hello from Monster-ww',
             'Verbose': False,
             'Mode': 'Fast',
         })
@@ -47,7 +47,7 @@ class DemoTrigger(TriggerTask):
 
 
 config = {
-    'gui_title': 'Mon-script dev',
+    'gui_title': 'Monster-ww dev',
     'version': 'dev',
     'debug': True,  # shows the Templates page and debug tools
     'gui': {'type': 'qt'},

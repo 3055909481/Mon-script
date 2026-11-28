@@ -26,7 +26,7 @@ class NotificationManager:
                  system_notifier=_DEFAULT_SYSTEM_NOTIFIER):
         self.config = global_config.get_config(NOTIFICATION_OPTION_NAME)
         self.exit_event = exit_event
-        self.app_name = str(app_name or 'Mon-script')
+        self.app_name = str(app_name or 'Monster-ww')
         self.app_icon = str(app_icon or '')
         if system_notifier is _DEFAULT_SYSTEM_NOTIFIER:
             from Mon.notification.system import WindowsSystemNotifier

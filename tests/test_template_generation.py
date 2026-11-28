@@ -244,4 +244,4 @@ def test_export_inherits_destination_permissions_even_when_replacing_private_fil
             for (ace_type, flags), mask, sid in (dacl.GetAce(i) for i in range(dacl.GetAceCount()))
         ), f'{path.name} did not inherit read access from the export folder'
         assert cv2.imread(str(path)) is not None
-    assert not list(target.glob('.ok-template-*'))
+    assert not list(target.glob('.monster-ww-template-*'))

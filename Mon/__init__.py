@@ -721,7 +721,7 @@ class OK:
         config_logger_fn(self.config)
         from Mon.core.plugin_staging import apply_pending_plugin_changes
         self.plugin_change_results = apply_pending_plugin_changes()
-        logger.info(f"Mon-script init {config.get('version')}, {sys.argv}, pid={os.getpid()} config: {config}")
+        logger.info(f"Monster-ww init {config.get('version')}, {sys.argv}, pid={os.getpid()} config: {config}")
         if self.debug:
             logger.debug(f"environment contains {len(os.environ)} entries")
         # pyappify logs printf-style (log.info("%s", value)), which ok's Logger does not accept.

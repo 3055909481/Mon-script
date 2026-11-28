@@ -162,8 +162,8 @@ def test_start_keeps_existing_file_log_open(development, tmp_path):
                               headless_app=dev.app, exit_event=ExitEvent(),
                               should_init_task_manager_headless=lambda: True)
     server = LocalMcpServer(runtime, {'port': 0, 'artifact_directory': str(dev.root / 'http')})
-    # The application configures Mon-script.log before it starts the MCP server.
-    log_file = tmp_path / 'Mon-script.log'
+    # The application configures Monster-ww-runtime.log before it starts the MCP server.
+    log_file = tmp_path / 'Monster-ww-runtime.log'
     handler = SafeFileHandler(log_file, when='midnight', encoding='utf-8')
     ok_logger = logging.getLogger('ok')
     ok_logger.addHandler(handler)
