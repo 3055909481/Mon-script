@@ -750,6 +750,10 @@ class TaskExecutor:
         return len([x for x in self.trigger_tasks if x.enabled])
 
     def trigger_sleep(self):
+        # [Mon-ext] Delegate adaptive/custom trigger sleep if registered.
+        from Mon.hooks import hooks
+        if hooks.run_trigger_sleep(self):
+            return
         if interval := self.basic_options.get('Trigger Interval', 1):
             self.sleep(interval / 1000)
 
@@ -773,6 +777,9 @@ class TaskExecutor:
         """
         if not is_trigger_task and self.interaction is not None:
             self.interaction.on_run()
+        # [Mon-ext] Notify task-prepare hooks only after prepare succeeds.
+        from Mon.hooks import hooks
+        hooks.emit_task_prepare(self, is_trigger_task)
 
     def execute(self):
         logger.info(f"start execute")
@@ -827,6 +834,8 @@ class TaskExecutor:
                         time.sleep(5)
                         self.device_manager.stop_hwnd()
                         time.sleep(5)
+                        # [Mon-ext] Run task_finish hooks (e.g. accelerator stop) before app quit.
+                        self._finish_task(task, is_trigger_task)
                         communicate.quit.emit()
             except TaskDisabledException:
                 logger.info(f"TaskDisabledException, continue {task}")
@@ -870,6 +879,9 @@ class TaskExecutor:
         self.current_task = None
         if not is_trigger_task:
             communicate.task.emit(task)
+        # [Mon-ext] Notify task-finish hooks after task cleanup.
+        from Mon.hooks import hooks
+        hooks.emit_task_finish(self, task, is_trigger_task)
 
     def stop(self):
         logger.info('stop')

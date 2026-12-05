@@ -103,10 +103,16 @@ def stop_task(task) -> None:
 
 
 def set_trigger_enabled(task, enabled: bool) -> None:
+    # [Mon-ext] Persist trigger switch synchronously before async enable.
+    from Mon.hooks import persist_trigger_switch
+    persist_trigger_switch(task, enabled)
     if enabled:
         threading.Thread(target=task.enable, name="TaskEnable", daemon=True).start()
     else:
         task.disable()
+
+
+set_trigger_enabled._mon_persists_trigger_switch = True  # [Mon-ext]
 
 
 def task_status(task, executor):

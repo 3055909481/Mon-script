@@ -304,8 +304,12 @@ class HwndWindow:
                     if pos_valid != self.pos_valid:
                         self.pos_valid = pos_valid
                 else:
-                    if self.global_config.get_config('Basic Options').get(
-                            'Exit App when Game Exits') and self.device_manager.executor is not None and self.device_manager.executor.pause():
+                    # [Mon-ext] Allow tasks handling expected game restarts / server switches to suppress auto-exit.
+                    from Mon.hooks import hooks
+                    if (self.global_config.get_config('Basic Options').get('Exit App when Game Exits')
+                            and hooks.should_exit_on_game_exit(self)
+                            and self.device_manager.executor is not None
+                            and self.device_manager.executor.pause()):
                         alert_info('Auto exit because game exited', True)
                         communicate.quit.emit()
                     else:

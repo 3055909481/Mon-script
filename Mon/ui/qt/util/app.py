@@ -46,6 +46,9 @@ def init_app_config():
     from Mon.ui.qt.kit import Theme, theme
     theme.set_theme(Theme(cfg.theme_mode))
     theme.set_backdrop(cfg.backdrop)
+    # [Mon-ext] Connect downstream shutdown hooks to QApplication.aboutToQuit.
+    from Mon.hooks import hooks
+    hooks.attach_app_quit(app)
     return app, locale
 
 

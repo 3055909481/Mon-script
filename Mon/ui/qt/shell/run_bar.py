@@ -225,7 +225,16 @@ class RunBar(QFrame):
         self.current_hotkey = "UNINIT"
         self.handler = Handler(exit_event, "RunBarHotkey")
         self.handler.post(self._check_hotkey, 0.1)
+        # [Mon-ext] Attach downstream status widgets (e.g. team overlay).
+        from Mon.hooks import hooks
+        hooks.attach_run_bar_widgets(self)
         self.refresh()
+
+    def add_status_widget(self, widget, index: int = 1) -> None:
+        """Insert a downstream status widget into the RunBar layout."""
+        layout = self.layout()
+        if layout is not None and widget is not None:
+            layout.insertWidget(index, widget, 0, Qt.AlignmentFlag.AlignVCenter)
 
     # --- state ----------------------------------------------------------------
 

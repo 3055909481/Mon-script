@@ -127,7 +127,8 @@ class ExecutorOperation:
         return self.executor.debug
 
     def start_device(self):
-        self._app.start_controller.start_device()
+        # [Mon-ext] Propagate StartController.start_device() result to callers.
+        return self._app.start_controller.start_device()
 
     def get_overlay_view(self):
         """Return the raw shared overlay widget when running with the GUI."""
@@ -171,6 +172,9 @@ class ExecutorOperation:
         if not self.check_interval(interval):
             self.executor.reset_scene()
             return False
+        # [Mon-ext] Input middleware (e.g. click jitter / humanized down_time).
+        from Mon.hooks import hooks
+        x, y, down_time = hooks.transform_click(self, x, y, down_time)
         communicate.emit_draw_box(f"{key}_click",
                                   [Box(max(0, x - 10), max(0, y - 10), 20, 20, name="click", confidence=-1)],
                                   "green")
@@ -484,6 +488,9 @@ class ExecutorOperation:
         if not self.check_interval(interval):
             self.executor.reset_scene()
             return False
+        # [Mon-ext] Input middleware (e.g. humanized key down_time).
+        from Mon.hooks import hooks
+        key, down_time = hooks.transform_key(self, key, down_time)
         communicate.emit_draw_box("send_key",
                                   [Box(max(0, 0), max(0, 0), 20, 20, name="send_key_" + str(key), confidence=-1)],
                                   "green")

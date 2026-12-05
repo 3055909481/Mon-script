@@ -27,7 +27,7 @@ class TaskTestCase(unittest.TestCase):
         logger.info(f'set up cls start {cls}')
         from Mon import og
         cls.task = cls.task_class(og.executor, None)
-        from Mon.test import Mon
+        from Mon.test import ok
         cls.task.feature_set = ok.feature_set
         cls.task.after_init(executor=ok.task_executor, scene=ok.task_executor.scene)
 
@@ -38,14 +38,14 @@ class TaskTestCase(unittest.TestCase):
         TaskTestCase.logger.info(f'tearDownClass cls {cls}')
 
     def set_image(self, image):
-        from Mon.test import Mon
+        from Mon.test import ok
         ok.device_manager.capture_method.set_images([image])
         frame = self.task.next_frame()
         if self.task.executor.feature_set:
             self.task.executor.feature_set.check_size(frame)
 
     def set_images(self, *images):
-        from Mon.test import Mon
+        from Mon.test import ok
         ok.device_manager.capture_method.set_images(images)
         self.task.next_frame()
 

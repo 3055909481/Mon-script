@@ -205,6 +205,9 @@ class StartController:
             return False
 
         try:
+            # [Mon-ext] Allow downstream pre-start setup (e.g. client cleanup).
+            from Mon.hooks import hooks
+            hooks.emit_before_start(self, task)
             logger.info(f'do_start: call do_refresh {self.start_exe}')
             og.device_manager.do_refresh(True)
         except Exception as e:
@@ -312,6 +315,16 @@ class StartController:
         return False
 
     def start_device(self, initial_refresh_done=False):
+        # [Mon-ext] Allow downstream hooks to skip framework pre-launch only
+        # (initial_refresh_done=True from _do_start); explicit in-task launches
+        # pass initial_refresh_done=False and must always run.
+        if initial_refresh_done:
+            from Mon.hooks import hooks
+            allow_start, skip_reason = hooks.should_start_device(self, self.__dict__.get('_active_task'))
+            if not allow_start:
+                logger.info(f'start_device skipped by hook: {skip_reason}')
+                communicate.starting_emulator.emit(True, None, 0)
+                return True
         device = og.device_manager.get_preferred_device()
         logger.info(f'start_device: {device}')
 
