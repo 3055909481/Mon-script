@@ -87,7 +87,7 @@ class Page(CustomTab):
 
 
 def install_files(environment, manifest, files):
-    folder = environment.root / 'ok_import' / manifest['file_name']
+    folder = environment.root / 'monster-ww_import' / manifest['file_name']
     folder.mkdir(parents=True, exist_ok=True)
     (folder / 'manifest.json').write_text(json.dumps(manifest))
     for name, content in files.items():
@@ -487,7 +487,7 @@ def test_local_install_discards_packaged_github_metadata(environment, qt_app):
     try:
         tab._install_prepared(prepare_local_plugin(archive))
         wait_for_jobs(tab, qt_app)
-        assert read_plugin_source(environment.root / 'ok_import/demo') is None
+        assert read_plugin_source(environment.root / 'monster-ww_import/demo') is None
         assert not tab._update_timers
         assert not tab._update_buttons
     finally:

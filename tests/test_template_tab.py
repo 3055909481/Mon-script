@@ -72,7 +72,7 @@ class TestTemplateTabCardCollection(unittest.TestCase):
                     def accept_dialog(dialog):
                         buttons = {button.text(): button for button in dialog.findChildren(RadioButton)}
                         self.assertTrue(buttons['Split(Recommend)'].isChecked())
-                        destination = 'assets (standalone app)' if debug else 'ok_tasks/assets (custom scripts)'
+                        destination = 'assets (standalone app)' if debug else 'monster-ww_tasks/assets (custom scripts)'
                         self.assertTrue(buttons[destination].isChecked())
                         if not split:
                             buttons['Compress (obsolete)'].setChecked(True)
@@ -92,12 +92,12 @@ class TestTemplateTabCardCollection(unittest.TestCase):
                         chosen.assert_called_once()
                         unused.assert_not_called()
                         folder = os.path.join('assets', 'templates') if split else 'assets'
-                        expected = os.path.abspath(folder if debug else os.path.join('ok_tasks', folder))
+                        expected = os.path.abspath(folder if debug else os.path.join('monster-ww_tasks', folder))
                         self.assertEqual(expected, chosen.call_args.args[1])
                         executor.feature_set.process_data.assert_called_once()
                         error.assert_not_called()
                     if not split:
-                        expected_label = 'assets (standalone app)' if debug else 'ok_tasks/assets (custom scripts)'
+                        expected_label = 'assets (standalone app)' if debug else 'monster-ww_tasks/assets (custom scripts)'
                         self.assertEqual([expected_label], observed)
 
     def test_search_reuses_cards_and_clears_hidden_selection(self):

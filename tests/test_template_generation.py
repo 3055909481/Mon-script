@@ -111,8 +111,8 @@ def test_both_sources_preserve_split_priority_with_lazy_coco_preloading(tmp_path
 def test_custom_and_imported_templates_load_without_main_coco(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     source, _ = _dataset(tmp_path / 'source', ('button',))
-    generate_templates(str(source), str(tmp_path / 'ok_tasks' / 'assets' / 'templates'))
-    generate_templates(str(source), str(tmp_path / 'ok_import' / 'module' / 'assets' / 'templates'))
+    generate_templates(str(source), str(tmp_path / 'monster-ww_tasks' / 'assets' / 'templates'))
+    generate_templates(str(source), str(tmp_path / 'monster-ww_import' / 'module' / 'assets' / 'templates'))
     fs = FeatureSet(False, None, 0, 0)
     frame = np.zeros((20, 30, 3), dtype=np.uint8)
     assert fs.check_size(frame)
@@ -197,7 +197,7 @@ def test_filename_unsafe_original_name_is_rejected_without_encoding(tmp_path, na
 
 def test_invalid_custom_template_reports_error_to_caller(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    target = tmp_path / 'ok_tasks' / 'assets' / 'templates'
+    target = tmp_path / 'monster-ww_tasks' / 'assets' / 'templates'
     target.mkdir(parents=True)
     (target / 'bad.png').write_bytes(b'bad')
     features = FeatureSet(False, None, 0, 0)

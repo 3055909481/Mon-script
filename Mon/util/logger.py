@@ -191,7 +191,8 @@ def config_logger(config=None, name='Monster-ww-runtime'):
         _file_handler.close()
         _file_handler = None
 
-    parser = argparse.ArgumentParser(description='Process some parameters.')
+    # add_help=False: -h means --headless (Mon.util.process), argparse's -h/--help would exit here.
+    parser = argparse.ArgumentParser(description='Process some parameters.', add_help=False)
     parser.add_argument('--parent_pid', type=int, help='Parent process ID', default=0)
     args, _ = parser.parse_known_args()
 
