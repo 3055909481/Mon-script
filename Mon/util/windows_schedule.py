@@ -482,13 +482,13 @@ class WindowsScheduleManager:
             enabled = com_task.Enabled
             state = (
                 com_task.State
-            )  # 0=Unknown, 1=Disabled, 2=Queued, 3=Running, 4=Ready
+            )  # 0=Unknown, 1=Disabled, 2=Queued, 3=Ready, 4=Running
             state_map = {
                 0: "Unknown",
                 1: "Disabled",
-                2: "Running",
-                3: "Running",
-                4: "Ready",
+                2: "Queued",
+                3: "Ready",
+                4: "Running",
             }
 
             # 提取触发器信息

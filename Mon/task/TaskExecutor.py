@@ -402,6 +402,10 @@ class TaskExecutor:
             logger.info(f'{self.current_task} stopped, executor held by {self._exclusive_owner}')
             raise TaskDisabledException()
 
+    def _in_child_session(self):
+        device_manager = getattr(self, 'device_manager', None)
+        return bool(getattr(device_manager, 'in_child_session', False))
+
     def sleep(self, timeout: float):
         """
         Sleeps for the specified timeout, checking for an exit event every 100ms, with adjustments to prevent oversleeping.
@@ -441,8 +445,14 @@ class TaskExecutor:
             if self.exit_event.is_set():
                 logger.info("sleep Exit event set. Exiting early.")
                 sys.exit(0)
+            capture_blocked = self.interaction is None or not self.interaction.should_capture()
+            if capture_blocked and self._in_child_session():
+                # A child session has no interactive user switching away from the
+                # game, so missing foreground focus (e.g. before the game launches)
+                # must not block sleep() and defeat next_frame() timeouts.
+                capture_blocked = False
             if not (self.blocked_by_pause() or (
-                    self.current_task is not None and self.current_task.paused) or self.interaction is None or not self.interaction.should_capture()):
+                    self.current_task is not None and self.current_task.paused) or capture_blocked):
                 to_sleep = self.pause_end_time - time.time()
                 if to_sleep <= 0:
                     return
@@ -853,7 +863,6 @@ class TaskExecutor:
                 if isinstance(e, CaptureException):
                     communicate.capture_error.emit()
                 name = task.name
-                task.running = False
                 task.disable()
                 params = None
                 if isinstance(e, HotkeyConfigException):
@@ -866,8 +875,14 @@ class TaskExecutor:
                 logger.error(f"{name} exception stopped", e)
                 if self._frame is not None:
                     communicate.screenshot.emit(self._frame, name, True, None)
-                self.current_task = None
-                communicate.task.emit(None)
+                if not is_trigger_task and (task.exit_after_task or task.config.get('Exit After Task')):
+                    logger.info('Task exited with error and Exit After Task is enabled, exiting Game and App!')
+                    try:
+                        self.device_manager.stop_hwnd()
+                    except Exception:
+                        pass
+                    self._finish_task(task, is_trigger_task)
+                    communicate.quit.emit()
             finally:
                 self._finish_task(task, is_trigger_task)
         self.destroy()

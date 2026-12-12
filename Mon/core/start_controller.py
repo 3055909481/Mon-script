@@ -7,6 +7,7 @@ from Mon import Logger
 from Mon.device.capture import BaseWindowsCaptureMethod, BrowserCaptureMethod
 from Mon.core.events import communicate
 from Mon.core.notifications import alert_error, alert_info
+from Mon.util.os_support import IS_WINDOWS
 from Mon.util.process import is_admin, execute, WINDOWS_START_METHOD_START
 
 logger = Logger.get_logger(__name__)
@@ -224,7 +225,7 @@ class StartController:
                 logger.info('windows.start_exe is False, skip start_device')
                 self.resize_to_requested_size()
             self.check_auto_hdr()
-            self.check_gpu_driver_post_processing()
+            self._start_gpu_driver_post_processing_check()
 
             def add_task_to_enable(enable_task):
                 if enable_task and enable_task not in tasks_to_enable:
@@ -274,9 +275,10 @@ class StartController:
             error = self.check_device_error()
             if error is None:
                 return True
-            logger.error(f'waiting for game to start error {error}')
+            logger.warning(f'waiting for game to start: {error}')
             remaining_time = wait_until - time.time()
             if remaining_time <= 0:
+                logger.error(f'waiting for game to start timed out: {error}')
                 communicate.starting_emulator.emit(True, self.tr('Start game timeout!'), 0)
                 return False
             communicate.starting_emulator.emit(False, None, int(remaining_time))
@@ -418,7 +420,7 @@ class StartController:
         return True
 
     def check_auto_hdr(self):
-        if not (self.config.get('windows') or {}).get('check_auto_hdr', False):
+        if not IS_WINDOWS or not (self.config.get('windows') or {}).get('check_auto_hdr', False):
             return
         try:
             from Mon.util.gpu_driver_settings import is_auto_hdr_enabled
@@ -440,7 +442,25 @@ class StartController:
         except Exception as e:
             logger.error(f'check_auto_hdr exception: {e}', e)
 
+    def _start_gpu_driver_post_processing_check(self):
+        if not IS_WINDOWS:
+            return
+        thread = self.__dict__.get('_gpu_driver_check_thread')
+        if thread is not None and thread.is_alive():
+            logger.debug('gpu driver post-processing check already running; skipping duplicate check')
+            return
+        thread = threading.Thread(
+            target=self.check_gpu_driver_post_processing,
+            name='gpu-driver-check',
+            daemon=True,
+        )
+        self.__dict__['_gpu_driver_check_thread'] = thread
+        thread.start()
+
     def check_gpu_driver_post_processing(self):
+        if not IS_WINDOWS:
+            # The checks read Windows display and NVIDIA driver settings.
+            return
         try:
             from Mon.util.gpu_driver_settings import get_enabled_gpu_driver_post_processing
             device_manager = getattr(og, 'device_manager', None)
@@ -543,22 +563,22 @@ class StartController:
     def check_device_error(self):
         try:
             device = og.device_manager.get_preferred_device()
-            error_msg = self.tr("{} is not connected, please select the game window.").format(
-                device['nick'])
-            logger.info(f'test check_device_error msg: {error_msg}')
             if not device:
                 return self.tr('No game selected!')
+            error_msg = self.tr("{} is not connected, please select the game window.").format(
+                device.get('nick', ''))
+            logger.info(f'test check_device_error msg: {error_msg}')
             if og.device_manager.capture_method is None:
                 return self.tr("Selected capture method is not supported by the game or your system!")
             if not og.device_manager.device_connected():
-                logger.error(f'Emulator is not connected {og.device_manager.device}')
+                logger.warning(f'Emulator is not connected {og.device_manager.device}')
                 return self.tr("Emulator is not connected, start the emulator first!")
             if isinstance(og.device_manager.capture_method,
                           BrowserCaptureMethod) and not og.device_manager.capture_method.connected():
                 logger.info(f"start browser")
                 og.device_manager.capture_method.start_browser()
             if not og.device_manager.capture_method.connected():
-                logger.error(f'Game window is not connected {og.device_manager.capture_method}')
+                logger.warning(f'Game window is not connected {og.device_manager.capture_method}')
                 return error_msg
             if isinstance(og.device_manager.capture_method, BaseWindowsCaptureMethod):
 

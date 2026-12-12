@@ -38,6 +38,7 @@ dependencies = [
     "mouse==0.7.1",
     "pynput>=1.8.1",
     "mcp==2.3.0",
+    "websockets>=13.0",
 ]
 
 [project.optional-dependencies]

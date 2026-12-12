@@ -3,7 +3,6 @@ from Mon.notification.ppocr import NotificationPPOCR
 from Mon.notification.providers import (
     DiscordProvider, QQBotProvider, SmtpProvider, TelegramBotProvider,
     WeComWebhookProvider)
-from Mon.notification.windows_messenger import MessengerAutomation
 from Mon.util.GlobalConfig import (
     DISCORD_NOTIFICATION_ENABLED, DISCORD_WEBHOOK, NOTIFICATION_OPTION_NAME,
     QQ_NICKNAME, QQ_NOTIFICATION_ENABLED, SYSTEM_NOTIFICATION_ENABLED,
@@ -16,6 +15,12 @@ from Mon.util.GlobalConfig import (
     SMTP_USERNAME,
 )
 from Mon.util.logger import Logger
+from Mon.util.os_support import IS_WINDOWS, unsupported_class
+
+if IS_WINDOWS:
+    from Mon.notification.windows_messenger import MessengerAutomation
+else:
+    MessengerAutomation = unsupported_class('MessengerAutomation', 'QQ/WeChat desktop notifications')
 
 logger = Logger.get_logger(__name__)
 _DEFAULT_SYSTEM_NOTIFIER = object()
@@ -29,8 +34,10 @@ class NotificationManager:
         self.app_name = str(app_name or 'Monster-ww')
         self.app_icon = str(app_icon or '')
         if system_notifier is _DEFAULT_SYSTEM_NOTIFIER:
-            from Mon.notification.system import WindowsSystemNotifier
-            system_notifier = WindowsSystemNotifier(self.app_name, self.app_icon)
+            system_notifier = None
+            if IS_WINDOWS:
+                from Mon.notification.system import WindowsSystemNotifier
+                system_notifier = WindowsSystemNotifier(self.app_name, self.app_icon)
         self.system_notifier = system_notifier
         self.ocr = NotificationPPOCR(executor.ocr_lib)
         self.pipeline = NotificationPipeline(self._send, exit_event=exit_event, interval=5)
@@ -103,7 +110,7 @@ class NotificationManager:
                             None, title, message, images)
         if self.pipeline.stop_event.is_set():
             return False
-        if self.config.get(QQ_NOTIFICATION_ENABLED):
+        if IS_WINDOWS and self.config.get(QQ_NOTIFICATION_ENABLED):
             self._safe_send('QQ', MessengerAutomation(
                 ('QQ.exe',), self.ocr, exit_event=self.pipeline.stop_event,
                 window_titles=('QQ',),
@@ -113,7 +120,7 @@ class NotificationManager:
                             self.config.get(QQ_NICKNAME), '', messenger_message, images)
         if self.pipeline.stop_event.is_set():
             return False
-        if self.config.get(WECHAT_NOTIFICATION_ENABLED):
+        if IS_WINDOWS and self.config.get(WECHAT_NOTIFICATION_ENABLED):
             self._safe_send('WeChat', MessengerAutomation(
                 ('WeChat.exe', 'Weixin.exe'), self.ocr,
                 exit_event=self.pipeline.stop_event,

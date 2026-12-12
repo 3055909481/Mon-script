@@ -1,17 +1,18 @@
 import os
 import re
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import cv2
 import numpy as np
 
-from Mon.device.capture import HwndWindow, BrowserCaptureMethod, update_capture_method, NemuIpcCaptureMethod, \
-    ADBCaptureMethod
-from Mon.device.interaction import PostMessageInteraction, GenshinInteraction, ForegroundPostMessageInteraction, \
-    PynputInteraction, PyDirectInteraction, BrowserInteraction, ADBInteraction
+from Mon.device.capture import HwndWindow, BrowserCaptureMethod, update_capture_method, NemuIpcCaptureMethod, ADBCaptureMethod
+from Mon.device.interaction import (PostMessageInteraction, GenshinInteraction, ForegroundPostMessageInteraction,
+                                   PynputInteraction, PyDirectInteraction, BrowserInteraction, ADBInteraction)
 from Mon.device.interaction_methods.child_session import ChildSessionInteraction
 from Mon.core.events import communicate
+from Mon.util.os_support import IS_WINDOWS
 
 # The child-session capture method and interaction share this name (app config 'child_session').
 CHILD_SESSION = 'ChildSession'
@@ -75,15 +76,20 @@ class DeviceManager:
         supported_resolution = app_config.get(
             'supported_resolution', {})
         self.supported_ratio = parse_ratio(supported_resolution.get('ratio'))
-        self.windows_capture_config = app_config.get('windows')
+        windows_config = app_config.get('windows')
+        if windows_config is not None and not IS_WINDOWS:
+            # Windows window capture needs Win32; ADB and image targets still work.
+            logger.warning('ignoring the windows capture config: it is only supported on Windows')
+            windows_config = None
+        self.windows_capture_config = windows_config
         self.adb_capture_config = app_config.get('adb')
         self.browser_config = app_config.get('browser')
-        self.in_child_session = _running_in_child_session() if app_config.get('windows') else False
+        self.in_child_session = _running_in_child_session() if windows_config else False
         # Optional: run the Windows game in a child session (requires a 'windows' config
         # and cannot be used when the app is already running inside a child session).
         self.child_session_config = (
             app_config.get('child_session')
-            if app_config.get('windows') and not self.in_child_session
+            if windows_config and not self.in_child_session
             else None
         )
         self._child_session_client = None
@@ -95,7 +101,7 @@ class DeviceManager:
         self.device_dict = {}
         self.exit_event = exit_event
         self.resolution_dict = {}
-        default_capture = 'windows' if app_config.get('windows') else (
+        default_capture = 'windows' if windows_config else (
             'browser' if app_config.get('browser') else 'adb')
         self.config = Config("devices",
                              {"preferred": "", "pc_full_path": "", 'capture': default_capture, 'selected_exe': '',
@@ -121,11 +127,22 @@ class DeviceManager:
 
             if self.in_child_session:
                 # Temporary override for this run: switch to the first available default
-                # capture and Pynput interaction without overwriting the saved devices config.
+                # capture without overwriting the saved devices config. Prefer Pynput only
+                # when the app actually configures Pynput as a supported interaction (e.g.
+                # ['PostMessage', 'Pynput']), so custom interaction classes such as
+                # NTEInteraction are not overridden.
                 default_captures = self.available_capture_methods({'device': 'windows'})
                 self._temp_capture = default_captures[0] if default_captures else default_capture
-                self._temp_interaction = 'Pynput'
-                selected_interaction = 'Pynput'
+                default_interactions = self.available_interaction_methods({'device': 'windows'})
+                if 'Pynput' in default_interactions:
+                    self._temp_interaction = 'Pynput'
+                    selected_interaction = 'Pynput'
+                else:
+                    self._temp_interaction = (
+                        default_interactions[0]
+                        if default_interactions
+                        else method_name(selected_interaction or 'Pynput')
+                    )
             else:
                 saved_interaction = self.config.get('interaction')
                 if saved_interaction:
@@ -187,17 +204,26 @@ class DeviceManager:
                 logger.error(f'capture method close failed: {e}')
         self.end_child_session()
 
+    def mark_child_session_started(self):
+        """Record that this app signed in the child session, so it signs it out again on exit."""
+        self._child_session_started = True
+
     def end_child_session(self):
-        """The child session lives and dies with this app: sign it out on exit."""
+        """Sign out on exit the child session this app started.
+
+        Windows gives each user one child session, shared with other apps such as OK-Manager:
+        a session this app never started belongs to someone else and is left running.
+        """
         if not self.child_session_config or getattr(self, '_child_session_ended', False):
             return
         self._child_session_ended = True
+        if not getattr(self, '_child_session_started', False):
+            logger.info('child session was not started by this app; leaving it signed in')
+            return
         try:
-            from Mon.child_session import win_api
-            session = win_api.child_session_id()
-            if session is not None:
-                logger.info(f'signing out child session {session}')
-                win_api.logoff(session, wait=False)
+            from Mon.child_session import host
+            logger.info('signing out the child session')
+            host.sign_out_child_session(self.child_session_client())
         except Exception as e:
             logger.error(f'child session sign-out failed: {e}')
 
@@ -378,7 +404,7 @@ class DeviceManager:
 
     def child_session_client(self):
         """The agent client for the child-session capture and interaction (created on first use)."""
-        if self._child_session_client is None:
+        if getattr(self, '_child_session_client', None) is None:
             from Mon.child_session.client import AgentClient
             from Mon.child_session.host import project_dir
             self._child_session_client = AgentClient(project_dir())
@@ -454,6 +480,10 @@ class DeviceManager:
 
     def refresh_emulators(self, current=False):
         if self.adb_capture_config is None:
+            return
+        if not IS_WINDOWS:
+            # Emulator discovery reads Windows install locations; ADB devices are
+            # still found by refresh_phones.
             return
         from Mon.alas.emulator_windows import EmulatorManager
         manager = EmulatorManager()
@@ -689,10 +719,7 @@ class DeviceManager:
             # that interaction only reaches a game running in the child session.
             if self.child_session_config and DeviceManager._active_capture(self) == CHILD_SESSION:
                 return [CHILD_SESSION]
-            names = [method_name(item) for item in (methods or ['Pynput']) if item]
-            if getattr(self, 'in_child_session', False) and 'Pynput' not in names:
-                names.append('Pynput')
-            return names
+            return [method_name(item) for item in (methods or ['Pynput']) if item]
         if kind == 'browser':
             return ['BrowserInteraction']
         if kind == 'adb':
@@ -806,6 +833,30 @@ class DeviceManager:
 
     def start(self):
         self.handler.post(self.do_start, remove_existing=True, skip_if_running=True)
+
+    def _sync_start(self, timeout=10.0):
+        handler = getattr(self, 'handler', None)
+        if handler is None or getattr(handler, 'thread', None) is threading.current_thread():
+            self.do_start()
+            return
+        done = threading.Event()
+
+        def _run():
+            try:
+                self.do_start()
+            finally:
+                done.set()
+
+        if not handler.post(_run):
+            self.do_start()
+            return
+        deadline = time.monotonic() + timeout
+        while not done.is_set() and not self.exit_event.is_set():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                logger.warning('_sync_start timed out waiting for do_start')
+                break
+            done.wait(timeout=min(0.1, remaining))
 
     def get_local_overlay_source(self):
         """Return the local Win32 capture window for overlay attachment, or None."""
@@ -1098,6 +1149,8 @@ class DeviceManager:
             if 'interaction' in win_config:
                 self.set_interaction(win_config['interaction'])
 
+            self._sync_start()
+
             if 'resolution' in win_config:
                 resolution = win_config['resolution']
                 if getattr(self, 'hwnd_window', None):
@@ -1216,6 +1269,8 @@ class DeviceManager:
                 self.set_capture('windows')
             if 'interaction' in win_config:
                 self.set_interaction(win_config['interaction'])
+
+            self._sync_start()
                 
             if 'resolution' in win_config:
                 resolution = win_config['resolution']

@@ -3,6 +3,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import numpy as np
+
 import Mon.ui.qt.StartController as start_controller_module
 from Mon.ui.qt.StartController import StartController
 from Mon.util.gpu_driver_settings import GpuDriverPostProcessing
@@ -239,6 +241,36 @@ class TestStartController(unittest.TestCase):
         )
         self.assertEqual('GPU Driver Warning', title)
 
+    def test_do_start_does_not_block_on_gpu_driver_check(self):
+        controller = self.make_controller()
+        controller.start_exe = True
+        controller.start_device = Mock(return_value=True)
+        started = threading.Event()
+        release = threading.Event()
+
+        def slow_gpu_check():
+            started.set()
+            release.wait(timeout=5)
+
+        controller.check_gpu_driver_post_processing = slow_gpu_check
+        executor = SimpleNamespace(get_all_tasks=Mock(return_value=[]), start=Mock())
+        device_manager = SimpleNamespace(do_refresh=Mock())
+        try:
+            with patch.object(start_controller_module, 'IS_WINDOWS', True), \
+                    patch.object(start_controller_module, 'og',
+                                 SimpleNamespace(device_manager=device_manager, executor=executor)):
+                self.assertTrue(controller.do_start())
+            executor.start.assert_called_once()
+            self.assertTrue(started.wait(timeout=2))
+            thread = controller.__dict__.get('_gpu_driver_check_thread')
+            self.assertIsNotNone(thread)
+            self.assertTrue(thread.daemon)
+        finally:
+            release.set()
+            thread = controller.__dict__.get('_gpu_driver_check_thread')
+            if thread is not None:
+                thread.join(timeout=2)
+
     def test_auto_hdr_error_is_translated_and_does_not_block_startup(self):
         controller = self.make_controller()
         controller.config = {'windows': {'check_auto_hdr': True}}
@@ -349,6 +381,31 @@ class TestStartController(unittest.TestCase):
         alert_info.assert_called_once()
         self.assertFalse(alert_info.call_args.kwargs.get('tray', False))
         alert_error.assert_not_called()
+
+    def test_device_readiness_reuses_successful_capture_for_resolution(self):
+        controller = self.make_controller()
+        controller.tr = str
+        controller.check_resolution = Mock(return_value=None)
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        controller.try_capture_a_frame = Mock(return_value=frame)
+        capture = SimpleNamespace(connected=lambda: True)
+        manager = SimpleNamespace(get_preferred_device=lambda: {'device': 'browser', 'nick': 'Cloud'},
+                                  device_connected=lambda: True, capture_method=capture)
+        fake_og = SimpleNamespace(device_manager=manager, executor=SimpleNamespace(feature_set=None))
+
+        with patch.object(start_controller_module, 'og', fake_og):
+            self.assertIsNone(controller.check_device_error())
+
+        controller.check_resolution.assert_called_once_with(frame=frame)
+
+    def test_check_device_error_returns_no_game_selected_when_device_is_none(self):
+        controller = self.make_controller()
+        controller.tr = str
+        manager = SimpleNamespace(get_preferred_device=lambda: None)
+        fake_og = SimpleNamespace(device_manager=manager)
+
+        with patch.object(start_controller_module, 'og', fake_og):
+            self.assertEqual('No game selected!', controller.check_device_error())
 
 
 if __name__ == '__main__':
