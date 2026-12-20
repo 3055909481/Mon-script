@@ -72,17 +72,24 @@ class Dialog(QWidget):
     rejected = Signal()
 
     def __init__(self, parent: QWidget, title: str, message: str = None, ok_text: str = None,
-                 cancel_text: str = None, danger: bool = False, width: int = 440):
+                 cancel_text: str = None, danger: bool = False, width: int = 440,
+                 min_width: int = None, *, scroll_message: bool = False):
         window = parent.window()
         super().__init__(window)
         self._result = False
         self._loop = None
+        self._min_width = min_width
+        self._scroll_message = scroll_message
         # Key of the button that closed the dialog: "ok", "cancel" or an add_button key.
         self.choice = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         self.panel = DialogPanel(self)
-        self.panel.setFixedWidth(width)
+        if min_width is None:
+            self.panel.setFixedWidth(width)
+        else:
+            self.panel.setMinimumWidth(min(min_width, width))
+            self.panel.setMaximumWidth(width)
         self.title_label = Label(title, "subtitle", self.panel, word_wrap=True)
         # 说明文字和 body 放在可滚动的中间区, 内容再长标题和按钮也留在窗口里
         self._body_scroll = DialogBodyScroll(self.panel)
