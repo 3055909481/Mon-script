@@ -126,23 +126,15 @@ class DeviceManager:
                 selected_interaction = interaction
 
             if self.in_child_session:
-                # Temporary override for this run: switch to the first available default
-                # capture without overwriting the saved devices config. Prefer Pynput only
-                # when the app actually configures Pynput as a supported interaction (e.g.
-                # ['PostMessage', 'Pynput']), so custom interaction classes such as
-                # NTEInteraction are not overridden.
+                # Use the app's defaults for this session without changing the saved desktop settings.
                 default_captures = self.available_capture_methods({'device': 'windows'})
                 self._temp_capture = default_captures[0] if default_captures else default_capture
                 default_interactions = self.available_interaction_methods({'device': 'windows'})
-                if 'Pynput' in default_interactions:
-                    self._temp_interaction = 'Pynput'
-                    selected_interaction = 'Pynput'
+                if default_interactions:
+                    self._temp_interaction = default_interactions[0]
+                    selected_interaction = default_interactions[0]
                 else:
-                    self._temp_interaction = (
-                        default_interactions[0]
-                        if default_interactions
-                        else method_name(selected_interaction or 'Pynput')
-                    )
+                    self._temp_interaction = method_name(selected_interaction or 'Pynput')
             else:
                 saved_interaction = self.config.get('interaction')
                 if saved_interaction:
@@ -558,17 +550,20 @@ class DeviceManager:
             imei = self.config.get("preferred")
         preferred = self.device_dict.get(imei)
         if preferred is None:
-            if len(self.device_dict) > 0:
-                connected_device = None
-                for device in self.device_dict.values():
-                    if device.get('connected') or connected_device is None:
-                        connected_device = device
-                logger.info(f'first start use first or connected device {connected_device}')
-                preferred = connected_device
-                imei = preferred['imei']
-            else:
-                logger.warning(f'no devices')
+            if not self.device_dict:
+                logger.warning('no devices')
                 return
+            # Refresh can move Windows behind the browser as its ID changes
+            # between "pc" and "pc_<hwnd>". Connected devices still take priority.
+            if not imei:
+                preferred = self.get_devices()[0]
+            elif isinstance(imei, str) and (imei == 'pc' or imei.startswith('pc_')):
+                preferred = next((d for d in self.device_dict.values() if d.get('device') == 'windows'), None)
+            for device in self.device_dict.values():
+                if device.get('connected') or preferred is None:
+                    preferred = device
+            imei = preferred['imei']
+            logger.info(f'fallback device {preferred}')
         if self.config.get("preferred") != imei:
             logger.info(f'preferred device did change {imei}')
             self.config["preferred"] = imei
@@ -669,6 +664,11 @@ class DeviceManager:
         available = self.available_capture_methods()
         if not available or selected in available:
             return selected
+        preferred = self.get_preferred_device()
+        if preferred and preferred.get('device') == 'windows':
+            saved_windows = self.config.get('windows_capture')
+            if saved_windows in available:
+                return saved_windows
         return available[0]
 
     def get_preferred_interaction(self):
@@ -746,6 +746,9 @@ class DeviceManager:
         if self.config.get("capture") != capture:
             previous = self.config.get("capture")
             self.config['capture'] = capture
+            windows_methods = self.available_capture_methods({'device': 'windows'})
+            if capture in windows_methods:
+                self.config['windows_capture'] = capture
             # The child-session capture and input both go through the agent, so they pair up.
             if capture == CHILD_SESSION and self.config.get('interaction') != CHILD_SESSION:
                 self._interaction_before_child_session = self.config.get('interaction')
@@ -820,8 +823,11 @@ class DeviceManager:
         self._leave_child_session()
         valid_methods = self.windows_capture_config.get('capture_method', [])
         if not selected_method or selected_method not in valid_methods:
-             if valid_methods:
-                 selected_method = valid_methods[0]
+            saved_windows = self.config.get('windows_capture')
+            if saved_windows and saved_windows in valid_methods:
+                selected_method = saved_windows
+            elif valid_methods:
+                selected_method = valid_methods[0]
         self.capture_method = update_capture_method(self.windows_capture_config, self.capture_method, self.hwnd_window,
                                                     exit_event=self.exit_event, selected_method=selected_method)
         if self.capture_method is None:

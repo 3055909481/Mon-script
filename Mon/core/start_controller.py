@@ -8,7 +8,7 @@ from Mon.device.capture import BaseWindowsCaptureMethod, BrowserCaptureMethod
 from Mon.core.events import communicate
 from Mon.core.notifications import alert_error, alert_info
 from Mon.util.os_support import IS_WINDOWS
-from Mon.util.process import is_admin, execute, WINDOWS_START_METHOD_START
+from Mon.util.process import is_admin, execute, parse_resize_size, WINDOWS_START_METHOD_START
 
 logger = Logger.get_logger(__name__)
 
@@ -497,10 +497,34 @@ class StartController:
                 None,
             )
 
-    def resize_to_requested_size(self):
-        """Apply the ``--resize WIDTHxHEIGHT`` command line argument once the game is ready."""
+    def configured_resize_size(self):
+        """The size chosen in "Resize Game Window To", or None for "Only When Unsupported"."""
+        from Mon.util.GlobalConfig import RESIZE_GAME_WINDOW_TO, resize_size_options
+        supported_resolution = (getattr(self, 'config', None) or {}).get('supported_resolution') or {}
+        choices = resize_size_options(supported_resolution.get('resize_to'))
+        global_config = getattr(og, 'global_config', None)
+        if not choices or global_config is None:
+            return None
+        try:
+            basic_options = global_config.get_config('Basic Options') or {}
+        except Exception as e:
+            logger.warning(f'read Basic Options failed: {e}')
+            return None
+        if not basic_options.get('Auto Resize Game Window', True):
+            return None
+        value = basic_options.get(RESIZE_GAME_WINDOW_TO)
+        if value not in choices:
+            return None
+        return parse_resize_size(value)
+
+    def requested_resize_size(self):
+        """``--resize WIDTHxHEIGHT`` if given; it overrides the "Resize Game Window To" setting."""
         args = getattr(getattr(og, 'ok', None), 'args', None) or {}
-        size = args.get('resize')
+        return args.get('resize') or self.configured_resize_size()
+
+    def resize_to_requested_size(self):
+        """Resize to :meth:`requested_resize_size` once the game is ready."""
+        size = self.requested_resize_size()
         if not size:
             return None
         capture_method = og.device_manager.capture_method

@@ -873,7 +873,9 @@ class OCR(FindFeature):
                         t_name = self._cc_jp2t.convert(detected_box.name)
                         detected_box.name = self._cc_t2s.convert(t_name)
                 except ImportError:
-                    logger.error("opencc is not installed, but auto_simplify is enabled.")
+                    from Mon.third_party.opencc_t2s import convert
+                    for detected_box in detected_boxes:
+                        detected_box.name = convert(detected_box.name)
 
         for detected_box in detected_boxes:
             detected_box.name = detected_box.name.strip()
