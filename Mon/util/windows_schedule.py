@@ -1187,6 +1187,7 @@ class WindowsScheduleManager:
             cmd_args = f"-t {task_index}"
         if auto_exit:
             cmd_args += " -e"
+        arguments = cmd_args if getattr(sys, "frozen", False) else f"main.py {cmd_args}"
 
         timeout_str = ""
         if timeout_hours > 0:
@@ -1251,7 +1252,7 @@ class WindowsScheduleManager:
   <Actions Context="Author">
     <Exec>
             <Command>{python_exe}</Command>
-      <Arguments>main.py {cmd_args}</Arguments>
+      <Arguments>{arguments}</Arguments>
       <WorkingDirectory>{working_directory}</WorkingDirectory>
     </Exec>
   </Actions>
