@@ -431,3 +431,63 @@ listener.close()
         if child.poll() is None:
             child.kill()
             child.communicate(timeout=10)
+
+
+def test_bind_mcp_socket_validates_host_and_supports_wildcard():
+    with pytest.raises(ValueError, match='Invalid mcp.host'):
+        bind_mcp_socket(0, host='not-an-ip.example')
+    with bind_mcp_socket(0, host='127.0.0.1') as listener:
+        assert listener.getsockname()[0] == '127.0.0.1'
+    with bind_mcp_socket(0, host='0.0.0.0') as listener:
+        assert listener.getsockname()[0] == '0.0.0.0'
+
+
+def test_custom_password_and_wildcard_host_allow_lan_access_with_auth(development, monkeypatch):
+    pytest.importorskip('mcp')
+    import httpx2
+    from mcp import Client
+    from mcp.client.streamable_http import streamable_http_client
+
+    dev = development
+    monkeypatch.setenv('OK_SCRIPT_MCP_TOKEN', 'env-token-should-not-win')
+    runtime = SimpleNamespace(task_executor=dev.executor, screenshot=dev.screens,
+                              headless_app=dev.app, exit_event=ExitEvent(),
+                              should_init_task_manager_headless=lambda: True)
+    server = LocalMcpServer(runtime, {
+        'host': '0.0.0.0',
+        'port': 0,
+        'password': 'my-secret-password',
+        'artifact_directory': str(dev.root / 'http'),
+    })
+    assert server.host == '0.0.0.0'
+    assert server.token == 'my-secret-password'
+    try:
+        server.start()
+        connection = json.loads((server.runner.artifact_directory / 'connection.json').read_text(encoding='utf-8'))
+        assert connection['host'] == '0.0.0.0'
+        assert connection['port'] == server.port
+        assert connection['token'] == 'my-secret-password'
+        discovered = discover_mcp_servers(dev.root, artifact_directory='http')
+        assert len(discovered) == 1
+        assert discovered[0]['token'] == 'my-secret-password'
+
+        local_url = f'http://127.0.0.1:{server.port}/mcp'
+
+        async def exercise():
+            async with httpx2.AsyncClient() as http:
+                assert (await http.post(local_url)).status_code == 401
+                wrong = {'Authorization': 'Bearer wrong-password', 'Host': 'lan.example:8765'}
+                assert (await http.post(local_url, headers=wrong)).status_code == 401
+                wrong_env = {'Authorization': 'Bearer env-token-should-not-win', 'Host': 'lan.example:8765'}
+                assert (await http.post(local_url, headers=wrong_env)).status_code == 401
+            headers = {'Authorization': 'Bearer my-secret-password'}
+            async with httpx2.AsyncClient(headers=headers) as http:
+                transport = streamable_http_client(local_url, http_client=http)
+                async with Client(transport, mode='auto') as client:
+                    listing = await client.list_tools()
+                    assert 'screenshot' in {tool.name for tool in listing.tools}
+
+        asyncio.run(exercise())
+    finally:
+        server.stop()
+        server.join()

@@ -59,8 +59,12 @@ def run_gui_command(args):
     config["gui"] = {"type": "qt"}
     if args.mcp:
         config["mcp"] = {**(config.get("mcp") or {}), "enabled": True}
+        if args.mcp_host is not None:
+            config["mcp"]["host"] = args.mcp_host
         if args.mcp_port is not None:
             config["mcp"]["port"] = args.mcp_port
+        if args.mcp_password is not None:
+            config["mcp"]["password"] = args.mcp_password
     OK(config).start()
     return 0
 
@@ -71,8 +75,12 @@ def run_mcp_command(args):
     config = dict(load_config(args.config))
     config['gui'] = None
     config['mcp'] = {**(config.get('mcp') or {}), 'enabled': True}
+    if args.host is not None:
+        config['mcp']['host'] = args.host
     if args.port is not None:
         config['mcp']['port'] = args.port
+    if args.password is not None:
+        config['mcp']['password'] = args.password
     runtime = OK(config)
     try:
         runtime.start_mcp_server()
@@ -125,13 +133,17 @@ def build_parser():
     gui_parser = subparsers.add_parser("gui", help="Run the Qt desktop UI")
     gui_parser.add_argument("-c", "--config", help="Config import target")
     _add_resize_argument(gui_parser)
-    gui_parser.add_argument("--mcp", action="store_true", help="Enable localhost MCP task development")
-    gui_parser.add_argument("--mcp-port", type=int, help="Local MCP port (default: project config or 8765)")
+    gui_parser.add_argument("--mcp", action="store_true", help="Enable MCP task development server")
+    gui_parser.add_argument("--mcp-host", help="MCP bind IP address (default: project config or 127.0.0.1)")
+    gui_parser.add_argument("--mcp-port", type=int, help="MCP port (default: project config or 8765)")
+    gui_parser.add_argument("--mcp-password", help="MCP bearer token / password")
     gui_parser.set_defaults(func=run_gui_command)
 
-    mcp_parser = subparsers.add_parser("mcp", help="Serve task files over localhost MCP without the UI")
+    mcp_parser = subparsers.add_parser("mcp", help="Serve task files over MCP without the UI")
     mcp_parser.add_argument("-c", "--config", help="Config import target")
-    mcp_parser.add_argument("--port", type=int, help="Local MCP port (default: project config or 8765)")
+    mcp_parser.add_argument("--host", help="MCP bind IP address (default: project config or 127.0.0.1)")
+    mcp_parser.add_argument("--port", type=int, help="MCP port (default: project config or 8765)")
+    mcp_parser.add_argument("--password", help="MCP bearer token / password")
     mcp_parser.set_defaults(func=run_mcp_command)
 
     return parser

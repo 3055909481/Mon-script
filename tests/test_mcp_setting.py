@@ -6,12 +6,14 @@ from unittest.mock import Mock
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 import pytest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLineEdit
 
 from Mon import OK, og
 from Mon.util.config import Config, ConfigOption
-from Mon.util.GlobalConfig import ENABLE_MCP_SERVER, GlobalConfig, register_basic_options
+from Mon.util.GlobalConfig import (ENABLE_MCP_SERVER, GlobalConfig, MCP_APPLY, MCP_HOST,
+                                   MCP_PASSWORD, MCP_PORT, register_basic_options)
 from Mon.ui.qt.settings.config_section import ConfigSection
+from Mon.ui.qt.tasks.config_editors import LineEditEditor
 
 
 @pytest.fixture
@@ -136,3 +138,62 @@ def test_mcp_option_is_added_to_application_defined_basic_options(tmp_path, monk
     assert config.get_default(ENABLE_MCP_SERVER) is False
     assert config[ENABLE_MCP_SERVER] is False
     assert custom.config_type[ENABLE_MCP_SERVER]['type'] == 'mcp_server'
+    assert config[MCP_HOST] == '127.0.0.1'
+    assert config[MCP_PORT] == 8765
+    assert config[MCP_PASSWORD] == ''
+    assert custom.config_type[MCP_PASSWORD]['password'] is True
+    assert custom.config_type[MCP_APPLY]['type'] == 'button'
+
+
+def test_start_mcp_uses_basic_options_and_explicit_overrides(setting):
+    s = setting
+    s.config[MCP_HOST] = '0.0.0.0'
+    s.config[MCP_PORT] = 9100
+    s.config[MCP_PASSWORD] = 'saved-pass'
+    s.runtime.config = {'mcp': {'enabled': True, 'port': 9200}}
+    s.runtime.start_mcp_server()
+    passed = s.server.call_args.args[1]
+    assert passed['host'] == '0.0.0.0'
+    assert passed['port'] == 9200  # explicit config['mcp'] wins
+    assert passed['password'] == 'saved-pass'
+    # Original config dict is not mutated with Basic Options defaults.
+    assert s.runtime.config['mcp'] == {'enabled': True, 'port': 9200}
+
+
+def test_apply_mcp_settings_restarts_running_server(setting):
+    s = setting
+    assert s.runtime.apply_mcp_settings() is None
+    s.widget.switch_button.setChecked(True)
+    s.server.reset_mock()
+    s.config[MCP_HOST] = '0.0.0.0'
+    s.config[MCP_PASSWORD] = 'new-pass'
+    s.server.return_value._connection = {'url': 'http://0.0.0.0:8765/mcp'}
+    conn = s.runtime.apply_mcp_settings()
+    assert conn == {'url': 'http://0.0.0.0:8765/mcp'}
+    s.server.return_value.stop.assert_called_once_with()
+    s.server.return_value.join.assert_called_once_with()
+    assert s.server.call_args.args[1]['host'] == '0.0.0.0'
+    assert s.server.call_args.args[1]['password'] == 'new-pass'
+
+
+def test_non_loopback_enable_dialog_includes_warning(setting):
+    s = setting
+    s.config[MCP_HOST] = '0.0.0.0'
+    s.widget.switch_button.setChecked(True)
+    message = s.dialog.call_args.args[2]
+    assert '0.0.0.0' in message
+    assert 'MCP Password' in message
+
+
+def test_line_edit_password_mode_masks_and_toggles(setting):
+    s = setting
+    editor = LineEditEditor({}, s.config, MCP_PASSWORD, {'type': 'line_edit', 'password': True})
+    try:
+        assert editor.line_edit.echoMode() == QLineEdit.EchoMode.Password
+        assert editor.line_edit._is_hotkey_input is False
+        editor.toggle_password_button.click()
+        assert editor.line_edit.echoMode() == QLineEdit.EchoMode.Normal
+        editor.toggle_password_button.click()
+        assert editor.line_edit.echoMode() == QLineEdit.EchoMode.Password
+    finally:
+        editor.deleteLater()

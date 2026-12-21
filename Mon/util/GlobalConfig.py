@@ -15,6 +15,10 @@ APP_LAUNCHER_ACTION = 'Launcher'
 APP_LAUNCHER_OPEN = 'Open Launcher'
 KILL_LAUNCHER_AFTER_START = 'Kill Launcher After Start'
 ENABLE_MCP_SERVER = 'Enable MCP Server'
+MCP_HOST = 'MCP Host'
+MCP_PORT = 'MCP Port'
+MCP_PASSWORD = 'MCP Password'
+MCP_APPLY = 'Apply MCP Settings'
 CREATE_START_MENU_SHORTCUT = 'Create Start Menu Shortcut'
 CREATE_DESKTOP_SHORTCUT = 'Create Desktop Shortcut'
 NOTIFICATION_OPTION_NAME = 'Notification'
@@ -96,6 +100,9 @@ _basic_options_default = {
     CREATE_START_MENU_SHORTCUT: True,
     CREATE_DESKTOP_SHORTCUT: True,
     ENABLE_MCP_SERVER: False,
+    MCP_HOST: '127.0.0.1',
+    MCP_PORT: 8765,
+    MCP_PASSWORD: '',
 }
 _basic_options_group = {
     'Auto Start Game When App Starts': BASIC_GROUP_GAME,
@@ -111,6 +118,10 @@ _basic_options_group = {
     CREATE_START_MENU_SHORTCUT: BASIC_GROUP_SHORTCUTS,
     CREATE_DESKTOP_SHORTCUT: BASIC_GROUP_SHORTCUTS,
     ENABLE_MCP_SERVER: BASIC_GROUP_DEVELOPER,
+    MCP_HOST: BASIC_GROUP_DEVELOPER,
+    MCP_PORT: BASIC_GROUP_DEVELOPER,
+    MCP_PASSWORD: BASIC_GROUP_DEVELOPER,
+    MCP_APPLY: BASIC_GROUP_DEVELOPER,
     'Enable Blur': BASIC_GROUP_BLUR,
     'Blur Algorithm': BASIC_GROUP_BLUR,
     'Blur Interval': BASIC_GROUP_BLUR,
@@ -123,9 +134,53 @@ _shortcut_options_description = {
     CREATE_START_MENU_SHORTCUT: 'Create or update the Start Menu shortcut when the app starts',
     CREATE_DESKTOP_SHORTCUT: 'Create or update the Desktop shortcut when the app starts',
 }
+
+
+def _apply_mcp_settings():
+    from PySide6.QtCore import QCoreApplication
+    from PySide6.QtWidgets import QApplication
+    from Mon import og
+    from Mon.ui.qt.kit.dialogs import Dialog
+
+    def _tr(text):
+        return QCoreApplication.translate('LabelAndMcpServer', text)
+
+    parent = QApplication.activeWindow()
+    if og.ok is None:
+        return
+    try:
+        connection = og.ok.apply_mcp_settings()
+    except Exception as error:
+        dialog = Dialog(parent, _tr('MCP server error'), str(error))
+        dialog.set_cancel_visible(False)
+        dialog.exec()
+        dialog.deleteLater()
+        return
+
+    if connection is None:
+        message = _tr('MCP server is not running. Settings have been saved and will take effect when enabled.')
+        title = _tr('MCP Settings Saved')
+    else:
+        url = connection.get('url', '')
+        message = _tr('MCP server restarted at {url}').format(url=url)
+        title = _tr('MCP Server Restarted')
+    dialog = Dialog(parent, title, message)
+    dialog.set_cancel_visible(False)
+    dialog.exec()
+    dialog.deleteLater()
+
+
 _basic_options_type = {ENABLE_MCP_SERVER: {'type': 'mcp_server'},
+                       MCP_HOST: {'type': 'line_edit'},
+                       MCP_PORT: {'min': 1, 'max': 65535},
+                       MCP_PASSWORD: {'type': 'line_edit', 'password': True},
+                       MCP_APPLY: {'type': 'button', 'text': 'Restart MCP Server', 'callback': _apply_mcp_settings},
                        'Start/Stop': {'type': "drop_down", 'options': ['None', 'F9', 'F10', 'F11', 'F12']}}
 _basic_options_description = {ENABLE_MCP_SERVER: 'Allow local coding agents to control this app and run Python code',
+                              MCP_HOST: 'IP address to bind the MCP server (127.0.0.1 for local only, 0.0.0.0 for LAN access)',
+                              MCP_PORT: 'Port for the MCP server (1-65535; increments automatically if occupied)',
+                              MCP_PASSWORD: 'Bearer token / password for MCP authentication (leave empty to auto-generate a random token)',
+                              MCP_APPLY: 'Restart the running MCP server to apply Host, Port, and Password changes',
                               'Start/Stop': 'HotKey',
                               'Trigger Interval': 'Increase Delay between Trigger Tasks to Reduce CPU/GPU Usage(Milliseconds)',
                               **_shortcut_options_description}
@@ -479,6 +534,16 @@ def register_basic_options(global_config, enable_blur=False, resize_to=None):
         registered.config_type = {}
     registered.config_type[ENABLE_MCP_SERVER] = options.config_type[ENABLE_MCP_SERVER]
     registered.config_description.setdefault(ENABLE_MCP_SERVER, options.config_description[ENABLE_MCP_SERVER])
+    for key in (MCP_HOST, MCP_PORT, MCP_PASSWORD):
+        default_value = _basic_options_default[key]
+        config.default[key] = default_value
+        if key not in config:
+            config[key] = default_value
+        registered.default_config[key] = default_value
+        registered.config_type[key] = options.config_type[key]
+        registered.config_description.setdefault(key, options.config_description[key])
+    registered.config_type[MCP_APPLY] = options.config_type[MCP_APPLY]
+    registered.config_description.setdefault(MCP_APPLY, options.config_description[MCP_APPLY])
     # Shortcut options are hidden when pyappify cannot create shortcuts.
     supported = shortcut_supported()
     for key, value in _shortcut_options_default.items():

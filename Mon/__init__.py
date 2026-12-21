@@ -922,15 +922,40 @@ class OK:
         self._mcp_start_deferred = False
         return deferred and self._mcp_server is None and self._mcp_enabled()
 
+    def _effective_mcp_config(self):
+        """Merge saved Basic Options MCP settings with explicit ``self.config['mcp']`` overrides."""
+        from Mon.util.GlobalConfig import MCP_HOST, MCP_PASSWORD, MCP_PORT, basic_options
+        basic = self.global_config.get_config(basic_options)
+        effective = {}
+        host = basic.get(MCP_HOST)
+        if host is not None:
+            effective['host'] = host
+        port = basic.get(MCP_PORT)
+        if port is not None:
+            effective['port'] = port
+        password = basic.get(MCP_PASSWORD)
+        if password:
+            effective['password'] = password
+        explicit = self.config.get('mcp') or {}
+        effective.update(explicit)
+        return effective
+
     def start_mcp_server(self):
-        """Start the optional localhost bridge after runtime initialization."""
-        config = self.config.get('mcp') or {}
+        """Start the optional MCP bridge after runtime initialization."""
         if not self._mcp_enabled() or self._mcp_server is not None:
             return
         from Mon.core.mcp_server import LocalMcpServer
-        server = LocalMcpServer(self, config)
+        server = LocalMcpServer(self, self._effective_mcp_config())
         server.start()
         self._mcp_server = server
+
+    def apply_mcp_settings(self):
+        """Restart the running MCP server to pick up updated Host, Port, or Password."""
+        if self._mcp_server is None:
+            return None
+        self.stop_mcp_server()
+        self.start_mcp_server()
+        return self._mcp_server._connection if self._mcp_server is not None else None
 
     def stop_mcp_server(self):
         """Stop only this runtime's MCP server, leaving the application running."""

@@ -90,12 +90,24 @@ class McpServerEditor(SwitchEditor):
 
     def on_toggled(self, checked):
         if checked:
-            dialog = Dialog(self, _t('LabelAndMcpServer', 'Enable MCP Server?'), _t(
+            from Mon.core.mcp_server import _is_loopback_host, _normalize_mcp_host
+            from Mon.util.GlobalConfig import MCP_HOST
+            message = _t(
                 'LabelAndMcpServer',
                 'MCP lets local coding agents control this app and execute Python code '
                 'with your account permissions, including reading and changing files. '
                 'Only connect trusted agents and keep the connection token private. '
-                'Enable the server now?'))
+                'Enable the server now?')
+            try:
+                host = _normalize_mcp_host(self.config.get(MCP_HOST, '127.0.0.1'))
+            except ValueError:
+                host = ''
+            if host and not _is_loopback_host(host):
+                message += '\n\n' + _t(
+                    'LabelAndMcpServer',
+                    'Warning: MCP Host is set to a non-loopback address ({host}). '
+                    'Configure a strong MCP Password and only use this on a trusted network.').format(host=host)
+            dialog = Dialog(self, _t('LabelAndMcpServer', 'Enable MCP Server?'), message)
             accepted = dialog.exec()
             dialog.deleteLater()
             if not accepted:
@@ -198,16 +210,38 @@ class LineEditEditor(ConfigEditor):
     def __init__(self, config_desc, config, key, options=None):
         from Mon.ui.qt.tasks.mouse_buttons import ensure_global_filter
         self.line_edit = QLineEdit()
-        # Hotkey fields accept mouse4/mouse5 through the app-wide filter.
-        self.line_edit._is_hotkey_input = True
-        ensure_global_filter()
         options = options if isinstance(options, dict) else {}
+        is_password = bool(options.get('password'))
+        # Hotkey fields accept mouse4/mouse5 through the app-wide filter; password inputs should not.
+        if is_password:
+            self.line_edit._is_hotkey_input = False
+            self.line_edit.setEchoMode(QLineEdit.EchoMode.Password)
+            holder = QWidget()
+            row = QHBoxLayout(holder)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(6)
+            self.toggle_password_button = Button(_t('LineEditEditor', 'Show'))
+            self.toggle_password_button.clicked.connect(self._toggle_password_visibility)
+            row.addWidget(self.line_edit, 1)
+            row.addWidget(self.toggle_password_button)
+            control = holder
+        else:
+            self.line_edit._is_hotkey_input = True
+            ensure_global_filter()
+            self.toggle_password_button = None
+            control = self.line_edit
         width = max(CONTROL_COLUMN, options.get('minimum_width', 0))
         if options.get('maximum_width'):
             width = min(width, options['maximum_width'])
-        super().__init__(config_desc, config, key, self.line_edit, control_width=width)
+        super().__init__(config_desc, config, key, control, control_width=width)
         self.update_value()
         self.line_edit.textChanged.connect(self.update_config)
+
+    def _toggle_password_visibility(self):
+        hidden = self.line_edit.echoMode() == QLineEdit.EchoMode.Password
+        self.line_edit.setEchoMode(QLineEdit.EchoMode.Normal if hidden else QLineEdit.EchoMode.Password)
+        if self.toggle_password_button is not None:
+            self.toggle_password_button.setText(_t('LineEditEditor', 'Hide' if hidden else 'Show'))
 
     def update_value(self):
         with QSignalBlocker(self.line_edit):

@@ -2,6 +2,7 @@
 
 import asyncio
 import errno
+import ipaddress
 import json
 import os
 import secrets
@@ -23,13 +24,63 @@ from Mon.util.logger import Logger
 logger = Logger.get_logger(__name__)
 
 
-def bind_mcp_socket(port):
-    """Reserve the first available loopback port, incrementing on conflicts only."""
+def _normalize_mcp_host(host) -> str:
+    """Validate and normalize an MCP bind host (IPv4, IPv6, or ``localhost``)."""
+    if host is None:
+        return '127.0.0.1'
+    if not isinstance(host, str):
+        raise ValueError(f'Invalid mcp.host: {host!r}')
+    value = host.strip()
+    if not value:
+        return '127.0.0.1'
+    if value.lower() == 'localhost':
+        return 'localhost'
+    try:
+        return str(ipaddress.ip_address(value))
+    except ValueError as error:
+        raise ValueError(f'Invalid mcp.host: {host!r}') from error
+
+
+def _is_loopback_host(host: str) -> bool:
+    if host == 'localhost':
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _is_wildcard_host(host: str) -> bool:
+    if host in ('0.0.0.0', '::'):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_unspecified
+    except ValueError:
+        return False
+
+
+def _resolve_mcp_token(config) -> str:
+    """Resolve auth token/password with explicit config taking priority over env and random."""
+    for key in ('password', 'token'):
+        value = config.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    env_token = os.environ.get('OK_SCRIPT_MCP_TOKEN')
+    if isinstance(env_token, str) and env_token.strip():
+        return env_token.strip()
+    return secrets.token_urlsafe(32)
+
+
+def bind_mcp_socket(port, host='127.0.0.1'):
+    """Reserve the first available port on ``host``, incrementing on conflicts only."""
     if not 0 <= port <= 65535:
         raise ValueError('mcp.port must be between 0 and 65535')
+    normalized_host = _normalize_mcp_host(host)
     while True:
         try:
-            return socket.create_server(('127.0.0.1', port))
+            if ':' in normalized_host:
+                return socket.create_server((normalized_host, port), family=socket.AF_INET6)
+            return socket.create_server((normalized_host, port))
         except OSError as error:
             if error.errno != errno.EADDRINUSE and getattr(error, 'winerror', None) != 10048:
                 raise
@@ -59,19 +110,24 @@ def discover_mcp_servers(project_directories=None, *, artifact_directory='logs/m
                 record = json.loads(path.read_text(encoding='utf-8'))
                 url = urlsplit(record['url'])
                 pid = record['pid']
-                if (url.scheme != 'http' or url.hostname != '127.0.0.1'
+                if (url.scheme != 'http' or not url.hostname
                         or url.path != '/mcp' or not url.port
                         or url.username or url.password or url.query or url.fragment
                         or type(pid) is not int or pid <= 0
                         or not isinstance(record['token'], str) or not record['token']):
+                    continue
+                try:
+                    ipaddress.ip_address(url.hostname)
+                except ValueError:
                     continue
                 process = psutil.Process(pid)
                 if ('process_start_time' in record
                         and record['process_start_time'] != process.create_time()):
                     continue
                 if not any(connection.status == psutil.CONN_LISTEN
-                           and connection.laddr.ip == '127.0.0.1'
                            and connection.laddr.port == url.port
+                           and (connection.laddr.ip == url.hostname
+                                or connection.laddr.ip in ('0.0.0.0', '::'))
                            for connection in process.net_connections(kind='tcp')):
                     continue
                 servers.setdefault((pid, record['url']), {
@@ -100,8 +156,9 @@ class _BearerAuth:
         await self.app(scope, receive, send)
 
 
-def create_mcp_app(runner, token, port, request_exit=None):
+def create_mcp_app(runner, token, port, request_exit=None, host='127.0.0.1'):
     """Build the task and skill ASGI app, loading the SDK only when the server is enabled."""
+    normalized_host = _normalize_mcp_host(host)
     try:
         from mcp.server import MCPServer
         from mcp.server.transport_security import TransportSecuritySettings
@@ -228,10 +285,25 @@ def create_mcp_app(runner, token, port, request_exit=None):
         """
         return await asyncio.to_thread(runner.screenshot)
 
-    security = TransportSecuritySettings(
-        enable_dns_rebinding_protection=True,
-        allowed_hosts=[f'127.0.0.1:{port}', f'localhost:{port}'],
-        allowed_origins=[f'http://127.0.0.1:{port}', f'http://localhost:{port}'])
+    if _is_loopback_host(normalized_host):
+        allowed_hosts = [f'127.0.0.1:{port}', f'localhost:{port}']
+        allowed_origins = [f'http://127.0.0.1:{port}', f'http://localhost:{port}']
+        if normalized_host == '::1':
+            allowed_hosts.append(f'[::1]:{port}')
+            allowed_origins.append(f'http://[::1]:{port}')
+        security = TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=allowed_hosts,
+            allowed_origins=allowed_origins)
+    elif _is_wildcard_host(normalized_host):
+        # Wildcard bindings accept requests from any LAN IP/hostname; BearerAuth remains mandatory.
+        security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    else:
+        host_header = f'[{normalized_host}]:{port}' if ':' in normalized_host else f'{normalized_host}:{port}'
+        security = TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=[host_header, f'127.0.0.1:{port}', f'localhost:{port}'],
+            allowed_origins=[f'http://{host_header}', f'http://127.0.0.1:{port}', f'http://localhost:{port}'])
     app = mcp.streamable_http_app(json_response=True, transport_security=security)
     return _BearerAuth(app, token)
 
@@ -239,10 +311,11 @@ def create_mcp_app(runner, token, port, request_exit=None):
 class LocalMcpServer:
     def __init__(self, runtime, config):
         self.runtime = runtime
+        self.host = _normalize_mcp_host(config.get('host', '127.0.0.1'))
         self.port = int(config.get('port', 8765))
         if not 0 <= self.port <= 65535:
             raise ValueError('mcp.port must be between 0 and 65535')
-        self.token = os.environ.get('OK_SCRIPT_MCP_TOKEN') or secrets.token_urlsafe(32)
+        self.token = _resolve_mcp_token(config)
         app = runtime.headless_app if runtime.should_init_task_manager_headless() else runtime.app
         self.runner = McpTaskRunner(runtime.task_executor, app, runtime.screenshot,
                                     config.get('artifact_directory', 'logs/mcp'), self._prepare_device,
@@ -299,14 +372,14 @@ class LocalMcpServer:
         if self._thread is not None:
             return
         try:
-            self._socket = bind_mcp_socket(self.port)
+            self._socket = bind_mcp_socket(self.port, host=self.host)
             self.port = self._socket.getsockname()[1]
-            app = create_mcp_app(self.runner, self.token, self.port, self.exit_process)
+            app = create_mcp_app(self.runner, self.token, self.port, self.exit_process, host=self.host)
             import uvicorn
             # uvicorn's default log_config goes through dictConfig, which closes every
             # existing handler in the process, including the Monster-ww.log file handler.
             self._server = uvicorn.Server(uvicorn.Config(
-                app, host='127.0.0.1', port=self.port, log_level='warning', access_log=False,
+                app, host=self.host, port=self.port, log_level='warning', access_log=False,
                 log_config=None, timeout_graceful_shutdown=5))
 
             def serve():
@@ -327,8 +400,10 @@ class LocalMcpServer:
                     raise RuntimeError('MCP server startup interrupted or timed out')
             directory = self.runner.artifact_directory
             (directory / 'connections').mkdir(parents=True, exist_ok=True)
+            url_host = f'[{self.host}]' if ':' in self.host else self.host
+            url = f'http://{url_host}:{self.port}/mcp'
             self._connection = {
-                'url': f'http://127.0.0.1:{self.port}/mcp', 'token': self.token, 'pid': os.getpid(),
+                'url': url, 'host': self.host, 'port': self.port, 'token': self.token, 'pid': os.getpid(),
                 'process_start_time': psutil.Process().create_time(),
                 'project_directory': str(Path.cwd()),
             }
@@ -338,7 +413,7 @@ class LocalMcpServer:
                 temporary.write_text(json.dumps(self._connection, indent=2), encoding='utf-8')
                 temporary.replace(path)
             self.runtime.exit_event.bind_stop(self)
-            logger.info(f'MCP ready at http://127.0.0.1:{self.port}/mcp; connection details: {self._connection_file}')
+            logger.info(f'MCP ready at {url}; connection details: {self._connection_file}')
         except BaseException:
             self.stop()
             self.join()
