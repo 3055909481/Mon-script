@@ -766,6 +766,20 @@ class OK:
         if config.get('check_mutex', True):
             acquired = check_mutex_fn(gui=True) if use_gui else check_mutex_fn()
             if not acquired:
+                err_log = config.get('error_log_file')
+                if err_log:
+                    try:
+                        err_dir = os.path.dirname(err_log)
+                        if err_dir:
+                            os.makedirs(err_dir, exist_ok=True)
+                        with open(err_log, 'a', encoding='utf-8') as f:
+                            f.write(
+                                f"{datetime.now().isoformat(sep=' ', timespec='milliseconds')} "
+                                f"ERROR check_mutex failed pid={os.getpid()} "
+                                f"exe={sys.executable} cwd={os.getcwd()} argv={sys.argv}\n"
+                            )
+                    except OSError:
+                        pass
                 raise RuntimeError(
                     'Another application instance is still running and could not be stopped safely.')
         og.ok = self

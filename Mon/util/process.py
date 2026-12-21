@@ -227,11 +227,12 @@ def _find_previous_instances(owner_file, replace_console=False):
                     if command and os.path.basename(command[0]).lower() == 'python.exe':
                         return [owner]  # Console owner written by an older version.
                 return []
-            if _process_matches_app(owner, executable, working_directory, entry_script):
+            if _process_matches_app(owner, executable, working_directory, entry_script,
+                                    allow_console_pair=True):
                 return [owner]
-            if (_normalized_path(info.get('executable')) == executable
+            if (_normalized_path(info.get('executable')) in _interpreter_paths(executable, True)
                     and _process_matches_app(owner, getattr(sys, '_base_executable', None) or executable,
-                                             working_directory, entry_script)):
+                                             working_directory, entry_script, allow_console_pair=True)):
                 return [owner]
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             pass
@@ -244,7 +245,8 @@ def _find_previous_instances(owner_file, replace_console=False):
         return []
     matches = []
     for proc in psutil.process_iter():
-        if _process_matches_app(proc, executable, working_directory, entry_script):
+        if _process_matches_app(proc, executable, working_directory, entry_script,
+                                allow_console_pair=True):
             matches.append(proc)
     return matches
 
