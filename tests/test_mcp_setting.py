@@ -12,7 +12,7 @@ from Mon import OK, og
 from Mon.util.config import Config, ConfigOption
 from Mon.util.GlobalConfig import (ENABLE_MCP_SERVER, GlobalConfig, MCP_APPLY, MCP_HOST,
                                    MCP_PASSWORD, MCP_PORT, register_basic_options)
-from Mon.ui.qt.settings.config_section import ConfigSection
+from Mon.ui.qt.settings.config_section import ConfigSection, group_config_keys
 from Mon.ui.qt.tasks.config_editors import LineEditEditor
 
 
@@ -143,6 +143,11 @@ def test_mcp_option_is_added_to_application_defined_basic_options(tmp_path, monk
     assert config[MCP_PASSWORD] == ''
     assert custom.config_type[MCP_PASSWORD]['password'] is True
     assert custom.config_type[MCP_APPLY]['type'] == 'button'
+    groups = dict(group_config_keys(config, custom.config_type))
+    assert set(groups['Developer']) == {
+        ENABLE_MCP_SERVER, MCP_HOST, MCP_PORT, MCP_PASSWORD, MCP_APPLY,
+    }
+    assert MCP_APPLY not in groups.get('Other', [])
 
 
 def test_start_mcp_uses_basic_options_and_explicit_overrides(setting):

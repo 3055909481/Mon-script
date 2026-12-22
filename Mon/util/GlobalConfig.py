@@ -294,7 +294,7 @@ def create_basic_options(enable_blur=False, resize_to=None):
         default.update(_blur_options_default)
         config_type.update(_blur_options_type)
         description.update(_blur_options_description)
-    _apply_basic_option_groups(config_type, default)
+    _apply_basic_option_groups(config_type, list(dict.fromkeys(list(default) + list(config_type))))
     return ConfigOption('Basic Options', default, config_type=config_type,
                         config_description=description, icon=Icon.GAME)
 
@@ -573,7 +573,11 @@ def register_basic_options(global_config, enable_blur=False, resize_to=None):
     if sizes := resize_size_options(resize_to):
         _register_resize_option(config, global_config.config_options[options.name], sizes)
     # Group the known keys last, after the updates above replaced their type dicts.
-    _apply_basic_option_groups(global_config.config_options[options.name].config_type, list(config.keys()))
+    registered_type = global_config.config_options[options.name].config_type
+    _apply_basic_option_groups(
+        registered_type,
+        list(dict.fromkeys(list(config.keys()) + list(registered_type.keys()))),
+    )
     return config
 
 
