@@ -159,5 +159,54 @@ class TestDeviceManagerPcWindows(unittest.TestCase):
         self.assertIsNone(path)
 
 
+class TestManagedAdbCleanup(unittest.TestCase):
+    def _make_manager(self, adb_client=None, managed_exe=None):
+        manager = DeviceManager.__new__(DeviceManager)
+        manager.hwnd_window = None
+        manager.capture_method = None
+        manager.child_session_config = None
+        manager._adb = adb_client
+        manager._managed_adb_exe = managed_exe
+        return manager
+
+    def test_close_stops_bundled_adb_when_matching_exe_is_running(self):
+        exe = r'D:\AppRuntime\python\Lib\site-packages\adbutils\binaries\adb.exe'
+        adb_client = Mock()
+        manager = self._make_manager(adb_client=adb_client, managed_exe=exe)
+        fake_proc = Mock()
+        fake_proc.info = {'exe': exe}
+
+        with patch('psutil.process_iter', return_value=[fake_proc]), \
+                patch('Mon.device.DeviceManager.kill_exe') as mock_kill:
+            manager.close()
+            manager.close()
+
+        adb_client.server_kill.assert_called_once_with()
+        mock_kill.assert_called_once_with(abs_path=exe)
+
+    def test_close_skips_external_adb_with_different_exe_path(self):
+        exe = r'D:\AppRuntime\python\Lib\site-packages\adbutils\binaries\adb.exe'
+        external_exe = r'C:\Android\platform-tools\adb.exe'
+        adb_client = Mock()
+        manager = self._make_manager(adb_client=adb_client, managed_exe=exe)
+        fake_proc = Mock()
+        fake_proc.info = {'exe': external_exe}
+
+        with patch('psutil.process_iter', return_value=[fake_proc]), \
+                patch('Mon.device.DeviceManager.kill_exe') as mock_kill:
+            manager.close()
+
+        adb_client.server_kill.assert_not_called()
+        mock_kill.assert_not_called()
+
+    def test_close_is_noop_when_adb_never_initialized(self):
+        manager = self._make_manager(adb_client=None, managed_exe=None)
+
+        with patch('Mon.device.DeviceManager.kill_exe') as mock_kill:
+            manager.close()
+
+        mock_kill.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

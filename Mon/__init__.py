@@ -655,6 +655,9 @@ class HeadlessApp(_OverlayConfigMixin):
     def quit(self):
         from Mon.core.events import communicate
         communicate.notification.disconnect(self.show_notification)
+        device_manager = getattr(og, 'device_manager', None)
+        if device_manager is not None:
+            device_manager.close()
         if self.notification_manager is not None:
             self.notification_manager.stop()
         if self.exit_event:

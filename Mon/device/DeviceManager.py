@@ -65,6 +65,7 @@ class DeviceManager:
         logger.info('__init__ start')
         self._device = None
         self._adb = None
+        self._managed_adb_exe = None
         self.executor = None
         self.capture_method = None
         self.global_config = global_config
@@ -195,6 +196,53 @@ class DeviceManager:
             except Exception as e:
                 logger.error(f'capture method close failed: {e}')
         self.end_child_session()
+        self.stop_managed_adb()
+
+    def stop_managed_adb(self):
+        """Stop the bundled adb.exe server started by this app, without touching external adb."""
+        lock = getattr(self, '_adb_lock', None)
+        if lock is not None:
+            with lock:
+                adb_client = getattr(self, '_adb', None)
+                managed_exe = getattr(self, '_managed_adb_exe', None)
+                self._adb = None
+                self._managed_adb_exe = None
+        else:
+            adb_client = getattr(self, '_adb', None)
+            managed_exe = getattr(self, '_managed_adb_exe', None)
+            self._adb = None
+            self._managed_adb_exe = None
+
+        if not managed_exe:
+            return
+
+        target_norm = os.path.normcase(os.path.abspath(managed_exe))
+        import psutil
+        has_matching = False
+        for proc in psutil.process_iter(['exe']):
+            try:
+                proc_exe = proc.info.get('exe')
+                if proc_exe and os.path.normcase(os.path.abspath(proc_exe)) == target_norm:
+                    has_matching = True
+                    break
+            except (psutil.Error, OSError):
+                continue
+
+        if not has_matching:
+            return
+
+        if adb_client is not None:
+            try:
+                adb_client.server_kill()
+                logger.info('stopped managed adb server via server_kill')
+            except Exception as e:
+                logger.warning(f'managed adb server_kill failed: {e}')
+
+        try:
+            kill_exe(abs_path=managed_exe)
+            logger.info(f'cleaned up managed adb executable: {managed_exe}')
+        except Exception as e:
+            logger.warning(f'failed to kill managed adb executable {managed_exe}: {e}')
 
     def mark_child_session_started(self):
         """Record that this app signed in the child session, so it signs it out again on exit."""
@@ -239,6 +287,7 @@ class DeviceManager:
                 from adbutils._utils import _is_valid_exe
                 if os.path.isfile(exe) and _is_valid_exe(exe):
                     os.environ['ADBUTILS_ADB_PATH'] = exe
+                    self._managed_adb_exe = os.path.abspath(exe)
                     logger.info(f'set ADBUTILS_ADB_PATH {os.getenv("ADBUTILS_ADB_PATH")}')
                 else:
                     logger.error(f'set ADBUTILS_ADB_PATH failed {exe}')
