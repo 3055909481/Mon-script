@@ -157,7 +157,8 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         args.extend(self.config.get('args', []))
 
         # Named after the library that used to drive the browser; kept so existing sign-ins survive.
-        user_data_dir = os.path.join('cache', 'playwright')
+        # Allow callers (e.g. multi-account cloud workflows) to isolate profiles via config['user_data_dir'].
+        user_data_dir = self.config.get('user_data_dir') or os.path.join('cache', 'playwright')
 
         channels = self.config.get('channels', ['msedge', 'chrome'])
         for channel in channels:
