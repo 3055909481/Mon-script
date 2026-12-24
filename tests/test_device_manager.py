@@ -207,6 +207,15 @@ class TestManagedAdbCleanup(unittest.TestCase):
 
         mock_kill.assert_not_called()
 
+    def test_device_property_skips_adb_connect_for_pc_device(self):
+        manager = DeviceManager.__new__(DeviceManager)
+        manager._device = None
+        manager.get_preferred_device = Mock(return_value={'device': 'windows', 'address': ''})
+        manager.adb_connect = Mock()
+
+        self.assertIsNone(manager.device)
+        manager.adb_connect.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1039,6 +1039,8 @@ class DeviceManager:
     @property
     def device(self):
         if preferred := self.get_preferred_device():
+            if preferred.get('device') != 'adb' or not preferred.get('address'):
+                return None
             if self._device is None:
                 logger.debug(f'get device connect {preferred}')
                 self._device = self.adb_connect(preferred.get('address'))

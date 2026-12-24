@@ -697,7 +697,10 @@ class FindFeature(ExecutorOperation):
                                   x=x, y=y, to_x=to_x, to_y=to_y, width=width, height=height)
         if len(boxes) > 0:
             if len(boxes) > 1:
-                logger.warning(f"find_one:found {feature_name} too many {len(boxes)}")
+                if isinstance(feature_name, (list, tuple, set)):
+                    logger.debug(f"find_one:found {feature_name} too many {len(boxes)}")
+                else:
+                    logger.warning(f"find_one:found {feature_name} too many {len(boxes)}")
             highest_box = find_highest_confidence_box(boxes)
             return highest_box
 
