@@ -67,7 +67,8 @@ def test_http_connection_and_tools_end_to_end(development, mode, monkeypatch):
                 listing = await client.list_tools()
                 assert {tool.name for tool in listing.tools} == {
                     'run_task', 'run_code', 'get_run_status', 'stop_task', 'screenshot',
-                    'list_skills', 'get_skill', 'list_tasks', 'reload_tasks', 'exit_process'}
+                    'get_runtime_log', 'list_skills', 'get_skill', 'list_tasks',
+                    'reload_tasks', 'exit_process'}
                 skills = await client.call_tool('list_skills')
                 assert not skills.is_error, skills
                 assert 'develop' in str(skills)

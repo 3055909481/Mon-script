@@ -18,6 +18,39 @@ _OK_STDOUT_HANDLER = "_ok_stdout_handler"
 _file_listener = None
 _file_handler = None
 _queue_handler = None
+_log_file_path = None
+_log_decryptor = None
+
+
+def set_log_decryptor(decryptor):
+    """Register an optional callable used by readers to decrypt one log line."""
+    global _log_decryptor
+    _log_decryptor = decryptor if callable(decryptor) else None
+
+
+def get_log_decryptor():
+    """Return the registered log-line decryptor, if any."""
+    return _log_decryptor
+
+
+def decrypt_log_line(line):
+    """Decrypt one log line through the registered decryptor; leave plain text intact."""
+    decryptor = _log_decryptor
+    if decryptor is None:
+        return line
+    try:
+        return decryptor(line)
+    except Exception:
+        return line
+
+
+def get_log_file_path():
+    """Return the active file-log path (or the last configured path), or None."""
+    handler = _file_handler
+    path = getattr(handler, 'baseFilename', None)
+    if path:
+        return path
+    return _log_file_path
 
 
 def _ensure_default_console_logger():
@@ -212,7 +245,7 @@ class CommunicateHandler(logging.Handler):
 
 
 def config_logger(config=None, name='Monster-ww-runtime'):
-    global _file_listener, _file_handler, _queue_handler
+    global _file_listener, _file_handler, _queue_handler, _log_file_path
 
     # Stop new records entering the old queue before draining and closing its
     # listener. Other application threads may continue logging during this call.
@@ -269,6 +302,7 @@ def config_logger(config=None, name='Monster-ww-runtime'):
 
     logger_file = get_relative_path(os.path.join('logs', name + '.log'))
     ensure_dir_for_file(logger_file)
+    _log_file_path = logger_file
 
     _file_handler = SafeFileHandler(logger_file, when="midnight", interval=1,
                                     backupCount=7, encoding='utf-8')

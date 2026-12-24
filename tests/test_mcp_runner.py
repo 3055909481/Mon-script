@@ -474,3 +474,50 @@ def test_run_code_shares_active_run_slot(development):
     dev.app.release.set()
     assert wait_run(dev.runner, run_id)['state'] == 'cancelled'
     assert dev.executor.exclusive_owner is None
+
+
+def test_runtime_log_reads_decrypted_tail_without_taking_ownership(development, tmp_path, monkeypatch):
+    import Mon.util.logger as logger_module
+    dev = development
+    log_file = tmp_path / 'logs' / 'runtime.log'
+    log_file.parent.mkdir()
+    lines = [
+        '2026-01-01 00:00:00,000 INFO MainThread first',
+        '2026-01-01 00:00:01,000 WARNING MainThread second',
+        '2026-01-01 00:00:02,000 ERROR MainThread boom',
+    ]
+    log_file.write_text('\n'.join('ENC:' + line for line in lines) + '\n', encoding='utf-8')
+    nested = tmp_path / 'logs' / 'mcp' / 'run1' / 'run.log'
+    nested.parent.mkdir(parents=True)
+    nested.write_text('nested log\n', encoding='utf-8')
+    monkeypatch.setattr(logger_module, 'get_log_file_path', lambda: str(log_file))
+    monkeypatch.setattr(logger_module, 'decrypt_log_line',
+                        lambda line: line[4:] if line.startswith('ENC:') else line)
+
+    result = dev.runner.runtime_log(lines=2)
+    assert result['path'] == str(log_file.resolve())
+    assert result['text'].splitlines() == lines[-2:]
+    assert result['lines_returned'] == 2
+    assert result['lines_matched'] == 3
+    assert result['truncated'] is False
+    assert dev.executor.exclusive_owner is None
+    assert dev.runner._active is None
+
+    assert dev.runner.runtime_log(level='ERROR')['text'].splitlines() == [lines[-1]]
+    assert dev.runner.runtime_log(level='warning')['text'].splitlines() == lines[1:]
+    assert dev.runner.runtime_log(contains='SECOND')['text'].splitlines() == [lines[1]]
+    assert dev.runner.runtime_log(contains='missing')['text'] == ''
+    assert dev.runner.runtime_log(file='mcp/run1/run.log')['text'] == 'nested log'
+
+    with pytest.raises(ValueError):
+        dev.runner.runtime_log(lines=0)
+    with pytest.raises(ValueError):
+        dev.runner.runtime_log(lines=5001)
+    with pytest.raises(ValueError):
+        dev.runner.runtime_log(level='TRACE')
+    with pytest.raises(ValueError):
+        dev.runner.runtime_log(file='../outside.log')
+    with pytest.raises(ValueError):
+        dev.runner.runtime_log(file='runtime.txt')
+    with pytest.raises(FileNotFoundError):
+        dev.runner.runtime_log(file='missing.log')

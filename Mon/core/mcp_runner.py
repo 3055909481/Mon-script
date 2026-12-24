@@ -402,6 +402,83 @@ class McpTaskRunner:
                     # instances. Keep only the small serializable status record.
                     self._runs[run_id]['job'] = None
 
+    def runtime_log(self, lines: int = 200, level: str | None = None,
+                    contains: str | None = None, file: str | None = None):
+        """Read the decrypted runtime log tail without taking executor ownership.
+
+        Reads files directly from the log directory and never submits work to
+        the executor, so it is safe while a task is running.
+        """
+        from Mon.util import logger as logger_module
+
+        if isinstance(lines, bool) or not isinstance(lines, int) or not 1 <= lines <= 5000:
+            raise ValueError('lines must be an integer between 1 and 5000')
+        if level is not None and not isinstance(level, str):
+            raise ValueError('level must be a string')
+        if contains is not None and not isinstance(contains, str):
+            raise ValueError('contains must be a string')
+        if file is not None and not isinstance(file, str):
+            raise ValueError('file must be a string')
+
+        level_key = None
+        level_threshold = None
+        levels = {'DEBUG': 10, 'INFO': 20, 'WARNING': 30, 'WARN': 30, 'ERROR': 40, 'CRITICAL': 50}
+        if level is not None and level.strip():
+            level_key = level.strip().upper()
+            if level_key not in levels:
+                raise ValueError('level must be one of DEBUG, INFO, WARNING, ERROR, CRITICAL')
+            level_threshold = levels[level_key]
+        needle = contains.casefold() if contains else None
+
+        base = logger_module.get_log_file_path()
+        if not base:
+            raise RuntimeError('File logging is not configured')
+        base_path = Path(base).resolve()
+        log_dir = base_path.parent
+        target = (log_dir / file).resolve() if file else base_path
+        if target.suffix.lower() != '.log':
+            raise ValueError('Only .log files can be read')
+        if target != log_dir and log_dir not in target.parents:
+            raise ValueError('Log file must be inside the log directory')
+        if not target.is_file():
+            raise FileNotFoundError(f'Log file not found: {target}')
+
+        stat = target.stat()
+        max_bytes = 512 * 1024
+        start = max(0, stat.st_size - max_bytes)
+        with target.open('rb') as handle:
+            handle.seek(start)
+            raw = handle.read(max_bytes)
+        truncated = start > 0
+        text = raw.decode('utf-8', errors='replace')
+        if truncated and '\n' in text:
+            text = text.split('\n', 1)[1]
+        level_pattern = re.compile(r'\b(DEBUG|INFO|WARNING|ERROR|CRITICAL)\b')
+        matched = []
+        for raw_line in text.splitlines():
+            line = logger_module.decrypt_log_line(raw_line)
+            if level_threshold is not None:
+                found = level_pattern.search(line)
+                if found is None or levels.get(found.group(1), 0) < level_threshold:
+                    continue
+            if needle is not None and needle not in line.casefold():
+                continue
+            matched.append(line)
+        selected = matched[-lines:]
+        return {
+            'path': str(target),
+            'file': target.name,
+            'file_size': stat.st_size,
+            'bytes_read': len(raw),
+            'truncated': truncated,
+            'lines_requested': lines,
+            'lines_matched': len(matched),
+            'lines_returned': len(selected),
+            'level': level_key,
+            'contains': contains,
+            'text': '\n'.join(selected),
+        }
+
     def get_run_status(self, run_id: str):
         with self._lock:
             if run_id not in self._runs:

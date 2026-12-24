@@ -186,6 +186,8 @@ def create_mcp_app(runner, token, port, request_exit=None, host='127.0.0.1'):
         'For quick probes such as one click or key press, call run_code with a snippet '
         'using self (a fresh BaseTask); it skips reset and verification. '
         'Read logs and screenshots directly from the returned local paths. '
+        'Call get_runtime_log to read the decrypted runtime log tail (optionally '
+        'filtered by level, contains, or another .log file) without taking executor ownership. '
         'Use assertions in run() to verify success. A stopping run still owns the executor. '
         'If runtime state cannot be cleared or reset, code is stuck, or cached dependencies '
         'require a restart, call exit_process with the reason. Wait for the returned PID '
@@ -284,6 +286,20 @@ def create_mcp_app(runner, token, port, request_exit=None, host='127.0.0.1'):
         without calling the capture backend from another thread.
         """
         return await asyncio.to_thread(runner.screenshot)
+
+    @mcp.tool()
+    async def get_runtime_log(lines: int = 200, level: str | None = None,
+                              contains: str | None = None,
+                              file: str | None = None) -> dict[str, Any]:
+        """Read the decrypted runtime log tail without taking executor ownership.
+
+        Defaults to the active application log. ``lines`` is limited to 1..5000.
+        ``level`` filters by minimum severity (DEBUG/INFO/WARNING/ERROR/CRITICAL),
+        ``contains`` keeps lines containing the given text (case-insensitive), and
+        ``file`` selects another .log file inside the log directory. Read-only:
+        this never starts, stops, or reloads a task.
+        """
+        return await asyncio.to_thread(runner.runtime_log, lines, level, contains, file)
 
     if _is_loopback_host(normalized_host):
         allowed_hosts = [f'127.0.0.1:{port}', f'localhost:{port}']

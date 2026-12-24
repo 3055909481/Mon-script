@@ -129,3 +129,19 @@ def test_config_logger_detaches_queue_handler_before_stopping_listener(monkeypat
     listener.stop.assert_called_once_with()
     queue_handler.close.assert_called_once_with()
     file_handler.close.assert_called_once_with()
+
+
+def test_log_decryptor_hook_round_trip(monkeypatch):
+    monkeypatch.setattr(logger_module, "_log_decryptor", None)
+    logger_module.set_log_decryptor(lambda line: line[4:] if line.startswith("ENC:") else line)
+    assert logger_module.decrypt_log_line("ENC:hello") == "hello"
+    assert logger_module.decrypt_log_line("plain") == "plain"
+
+    def broken(line):
+        raise RuntimeError("bad ciphertext")
+
+    logger_module.set_log_decryptor(broken)
+    assert logger_module.decrypt_log_line("ENC:kept") == "ENC:kept"
+    logger_module.set_log_decryptor(None)
+    assert logger_module.get_log_decryptor() is None
+    assert logger_module.decrypt_log_line("ENC:kept") == "ENC:kept"
