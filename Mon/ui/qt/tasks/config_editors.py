@@ -9,8 +9,8 @@ following the same rules as the older ``ConfigItemFactory``.
 
 import os
 
-from PySide6.QtCore import QCoreApplication, QSignalBlocker, Qt, Signal
-from PySide6.QtGui import QFontMetrics
+from PySide6.QtCore import QCoreApplication, QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtGui import QFontMetrics, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QLineEdit, QPlainTextEdit, QSizePolicy, QWidget
 
 from Mon import og
@@ -162,10 +162,89 @@ class NumberEditor(ConfigEditor):
             self.spin_box.setValue(self.config.get(self.key))
 
 
+_OPTION_ICON_CACHE = {}
+
+
+def _compose_option_icon(icon_spec, height=22, gap=4, slots=1) -> QIcon:
+    """Build a crisp HiDPI QIcon from one or more image paths (or a QIcon)."""
+    if isinstance(icon_spec, QIcon):
+        return icon_spec
+    if icon_spec is None:
+        return QIcon()
+    raw_items = icon_spec if isinstance(icon_spec, (list, tuple)) else [icon_spec]
+    paths = [str(p) for p in raw_items if p]
+    if not paths:
+        return QIcon()
+    slot_count = max(1, int(slots or len(paths)))
+    key = (tuple(paths), height, gap, slot_count)
+    cached = _OPTION_ICON_CACHE.get(key)
+    if cached is not None:
+        return cached
+    scale = 2
+    px_h = height * scale
+    px_gap = gap * scale
+    px_w = (slot_count * height + max(0, slot_count - 1) * gap) * scale
+    pixmaps = []
+    for path in paths[:slot_count]:
+        pm = QPixmap(path)
+        if not pm.isNull():
+            pixmaps.append(
+                pm.scaled(px_h, px_h, Qt.AspectRatioMode.KeepAspectRatio,
+                          Qt.TransformationMode.SmoothTransformation)
+            )
+    if not pixmaps:
+        return QIcon()
+    canvas = QPixmap(px_w, px_h)
+    canvas.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(canvas)
+    try:
+        x = 0
+        for pm in pixmaps:
+            offset_x = x + (px_h - pm.width()) // 2
+            offset_y = (px_h - pm.height()) // 2
+            painter.drawPixmap(offset_x, offset_y, pm)
+            x += px_h + px_gap
+    finally:
+        painter.end()
+    canvas.setDevicePixelRatio(float(scale))
+    result = QIcon(canvas)
+    _OPTION_ICON_CACHE[key] = result
+    return result
+
+
 class DropDownEditor(ConfigEditor):
-    def __init__(self, config_desc, options, config, key):
+    def __init__(self, config_desc, options, config, key, option_icons=None, option_labels=None):
         self.options = list(options)
-        self.combo_box = ComboBox([_app_tr(option) for option in self.options])
+        labels = []
+        for option in self.options:
+            label = None
+            if callable(option_labels):
+                label = option_labels(option)
+            elif isinstance(option_labels, dict):
+                label = option_labels.get(option)
+            labels.append(str(label) if label is not None else _app_tr(option))
+        self.combo_box = ComboBox(labels)
+        if option_icons is not None:
+            resolved_icons = []
+            max_slots = 0
+            for option in self.options:
+                spec = option_icons(option) if callable(option_icons) else (
+                    option_icons.get(option) if isinstance(option_icons, dict) else None
+                )
+                resolved_icons.append(spec)
+                if isinstance(spec, (list, tuple)):
+                    max_slots = max(max_slots, len([p for p in spec if p]))
+                elif spec is not None:
+                    max_slots = max(max_slots, 1)
+            if max_slots > 0:
+                max_slots = min(max_slots, 2)
+                height = 22
+                gap = 4
+                self.combo_box.setIconSize(QSize(max_slots * height + max(0, max_slots - 1) * gap, height))
+                for idx, spec in enumerate(resolved_icons):
+                    icon = _compose_option_icon(spec, height=height, gap=gap, slots=max_slots)
+                    if not icon.isNull():
+                        self.combo_box.setItemIcon(idx, icon)
         super().__init__(config_desc, config, key, self.combo_box)
         self.update_value()
         self.combo_box.currentIndexChanged.connect(self._on_index_changed)
@@ -399,7 +478,14 @@ def config_editor(config_type, config_desc, config, key, value, task):
             if isinstance(value, list) and 'options_available' in the_type:
                 return ListEditor(config_desc, config, key, the_type['options_available'],
                                   the_type.get('allow_duplication', False))
-            return DropDownEditor(config_desc, the_type['options'], config, key)
+            return DropDownEditor(
+                config_desc,
+                the_type['options'],
+                config,
+                key,
+                option_icons=the_type.get('option_icons'),
+                option_labels=the_type.get('option_labels'),
+            )
         if resolved == 'multi_selection':
             return MultiSelectionEditor(config_desc, the_type['options'], config, key)
         if resolved == 'global':
