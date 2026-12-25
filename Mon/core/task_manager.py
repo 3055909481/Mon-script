@@ -64,7 +64,10 @@ class TaskManager:
             if self.task_folder not in sys.path:
                 sys.path.append(self.task_folder)
             python_files = glob.glob(os.path.join(self.task_folder, '*.py'))
-            logger.info(f"Found tasks: {python_files}")
+            if python_files:
+                logger.info(f"Found tasks: {python_files}")
+            else:
+                logger.debug("Found tasks: []")
             for python_file in python_files:
                 self.load_single_user_task(python_file)
 

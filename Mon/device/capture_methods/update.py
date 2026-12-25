@@ -32,9 +32,9 @@ def update_capture_method(config, capture_method, hwnd, exit_event=None, selecte
                     return win_graphic
             elif method_name in ('BitBlt', 'BitBlt_RenderFull'):
                 bitblt.render_full = (method_name == 'BitBlt_RenderFull')
-                logger.info(f'use {method_name} capture render_full: {bitblt.render_full}')
 
                 if bitblt_capture := get_capture(capture_method, BitBltCaptureMethod, hwnd, exit_event):
+                    logger.info(f'use {method_name} capture render_full: {bitblt.render_full}')
                     return bitblt_capture
             elif method_name in ('ForegroundBitBlt', 'Foreground BitBlt', 'Foreground', 'LosslessScaling', 'Lossless Scaling'):
                 if foreground_capture := get_capture(capture_method, ForegroundBitBltCaptureMethod, hwnd, exit_event):
@@ -50,6 +50,9 @@ def update_capture_method(config, capture_method, hwnd, exit_event=None, selecte
         return None
 
 def get_win_graphics_capture(capture_method, hwnd, exit_event, hdr=False):
+    if hwnd is None or not getattr(hwnd, 'exists', False):
+        logger.debug('skip WGC capture: target window does not exist')
+        return None
     if not windows_graphics_available():
         return None
 

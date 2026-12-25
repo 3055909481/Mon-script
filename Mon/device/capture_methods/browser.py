@@ -105,6 +105,8 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         self.last_height = 0
         self.last_hwnd = 0
         self.exe_full_path = None
+        self._last_resize_client = None
+        self._resize_clamped = False
 
     def _start_loop(self):
         asyncio.set_event_loop(self.loop)
@@ -245,6 +247,9 @@ class BrowserCaptureMethod(BaseCaptureMethod):
                         await asyncio.sleep(0.1)
                         continue
 
+                    if self._resize_clamped and self._size != (width, height):
+                        await self.page.set_viewport_size({'width': self._size[0], 'height': self._size[1]})
+
                     logger.info(
                         f"Browser window '{target_title}' found: {self.hwnd} offsets: {self.x_offset},{self.y_offset} size: {self._size}")
                     self.wgc_capture = BrowserWGC(self)
@@ -289,11 +294,30 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         missing_w = max(0, self.x_offset + width - client_w)
         missing_h = max(0, self.y_offset + height - client_h)
         if missing_w or missing_h:
+            if self._last_resize_client == (client_w, client_h):
+                avail_w = max(1, client_w - self.x_offset)
+                avail_h = max(1, client_h - self.y_offset)
+                fit_h = min(avail_h, (avail_w * 9) // 16)
+                fit_w = min(avail_w, (fit_h * 16) // 9)
+                if fit_w >= 320 and fit_h >= 180:
+                    new_size = (fit_w, fit_h)
+                else:
+                    new_size = (avail_w, avail_h)
+                if not self._resize_clamped or new_size != self._size:
+                    logger.warning(
+                        f'Browser window clamped by OS at client {client_w}x{client_h} '
+                        f'(offset {self.x_offset},{self.y_offset}); using viewport {new_size[0]}x{new_size[1]}'
+                    )
+                self._size = new_size
+                self._resize_clamped = True
+                return True
+            self._last_resize_client = (client_w, client_h)
             left, top, right, bottom = win32gui.GetWindowRect(self.hwnd)
             win32gui.SetWindowPos(self.hwnd, 0, 0, 0,
                                  right - left + missing_w, bottom - top + missing_h,
                                  win32con.SWP_NOMOVE | win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE)
             return False
+        self._last_resize_client = None
         return True
 
     async def _close_async(self):

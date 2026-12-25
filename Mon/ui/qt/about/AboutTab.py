@@ -131,10 +131,13 @@ class AboutTab(QWidget):
             )
             self._add_section(self.tr("App update"), self.update_card)
         else:
-            logger.warning(
-                "pyappify.get_version_list is unavailable; update controls are disabled. "
-                f"Loaded module: {getattr(pyappify_module, '__file__', type(pyappify_module).__name__)!r}"
-            )
+            if getattr(pyappify_module, 'app_profile', None) or getattr(pyappify_module, 'pyappify_executable', None):
+                logger.info("In-app update card disabled; updates are managed by the launcher.")
+            else:
+                logger.warning(
+                    "pyappify.get_version_list is unavailable; update controls are disabled. "
+                    f"Loaded module: {getattr(pyappify_module, '__file__', type(pyappify_module).__name__)!r}"
+                )
 
         if version_change := get_startup_version_change(pyappify_module):
             notes = ChangeLogView(version_change.content)

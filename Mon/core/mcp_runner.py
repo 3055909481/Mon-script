@@ -455,8 +455,17 @@ class McpTaskRunner:
             text = text.split('\n', 1)[1]
         level_pattern = re.compile(r'\b(DEBUG|INFO|WARNING|ERROR|CRITICAL)\b')
         matched = []
+        decrypt_failures = 0
+        decrypt_fn = getattr(logger_module, 'decrypt_log_line', None)
+        default_decrypt = getattr(logger_module, '_DEFAULT_DECRYPT_LOG_LINE', None)
+        use_checked = decrypt_fn is default_decrypt
         for raw_line in text.splitlines():
-            line = logger_module.decrypt_log_line(raw_line)
+            if use_checked:
+                line, failed = logger_module.decrypt_log_line_checked(raw_line)
+            else:
+                line, failed = decrypt_fn(raw_line), False
+            if failed:
+                decrypt_failures += 1
             if level_threshold is not None:
                 found = level_pattern.search(line)
                 if found is None or levels.get(found.group(1), 0) < level_threshold:
@@ -464,6 +473,8 @@ class McpTaskRunner:
             if needle is not None and needle not in line.casefold():
                 continue
             matched.append(line)
+        if decrypt_failures:
+            logger.warning(f'runtime_log: {decrypt_failures} line(s) failed decryption')
         selected = matched[-lines:]
         return {
             'path': str(target),
@@ -474,6 +485,7 @@ class McpTaskRunner:
             'lines_requested': lines,
             'lines_matched': len(matched),
             'lines_returned': len(selected),
+            'decrypt_failures': decrypt_failures,
             'level': level_key,
             'contains': contains,
             'text': '\n'.join(selected),

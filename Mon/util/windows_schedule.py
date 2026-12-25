@@ -426,10 +426,19 @@ class WindowsScheduleManager:
                 # 降级到缓存
                 return self.cache.get_all()
 
-            # 更新缓存
-            self.cache.clear()
-            for task_info in tasks:
-                self.cache.add_or_update(task_info)
+            # 合并已有缓存元数据并按路径保留，避免每次强刷清空重写 N 次
+            old_by_path = {t.path: t for t in self.cache.get_all() if t.path}
+            with self.cache.lock:
+                self.cache.cache.clear()
+                for task_info in tasks:
+                    prev = old_by_path.get(task_info.path)
+                    if prev is not None:
+                        if not task_info.task_identifier and prev.task_identifier:
+                            task_info.task_identifier = prev.task_identifier
+                        if task_info.task_index < 0 and prev.task_index >= 0:
+                            task_info.task_index = prev.task_index
+                    self.cache.cache[self.cache._cache_key(task_info)] = task_info
+                self.cache.save_cache()
 
             return tasks
 
@@ -563,6 +572,10 @@ class WindowsScheduleManager:
             # 避免强制同步时把缓存中已有的定位信息冲掉
             parsed_task_index, parsed_task_identifier = parse_task_target_fields(
                 xml_config, actions_desc)
+            logger.debug(
+                f"parsed COM task target {name}: index={parsed_task_index}, "
+                f"identifier={parsed_task_identifier!r}, has_xml={bool(xml_config)}"
+            )
 
             task_info = ScheduleTaskInfo(
                 name=display_name,

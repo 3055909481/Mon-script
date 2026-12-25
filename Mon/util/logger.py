@@ -33,15 +33,24 @@ def get_log_decryptor():
     return _log_decryptor
 
 
-def decrypt_log_line(line):
-    """Decrypt one log line through the registered decryptor; leave plain text intact."""
+def decrypt_log_line_checked(line):
+    """Decrypt one log line and report whether decryption failed."""
     decryptor = _log_decryptor
     if decryptor is None:
-        return line
+        return line, False
     try:
-        return decryptor(line)
+        return decryptor(line), False
     except Exception:
-        return line
+        return line, True
+
+
+def decrypt_log_line(line):
+    """Decrypt one log line through the registered decryptor; leave plain text intact."""
+    decrypted, _ = decrypt_log_line_checked(line)
+    return decrypted
+
+
+_DEFAULT_DECRYPT_LOG_LINE = decrypt_log_line
 
 
 def get_log_file_path():

@@ -735,6 +735,43 @@ def _filter_windows_capture_methods(windows_config, wgc_available):
     return available_methods
 
 
+_SECRET_CONFIG_KEYS = ('token', 'password', 'secret', 'cookie', 'authorization', 'dev_code')
+
+
+def _mask_sensitive_config(obj):
+    if isinstance(obj, dict):
+        masked = {}
+        for k, v in obj.items():
+            key_lower = str(k).lower()
+            if any(s in key_lower for s in _SECRET_CONFIG_KEYS):
+                masked[k] = '***'
+            else:
+                masked[k] = _mask_sensitive_config(v)
+        return masked
+    if isinstance(obj, list):
+        return [_mask_sensitive_config(item) for item in obj]
+    return obj
+
+
+def summarize_config(config: dict) -> dict:
+    keep = ('version', 'profile', 'locale', 'debug', 'config_folder', 'gui_title')
+    out = {k: config.get(k) for k in keep if k in config}
+    if isinstance(config.get('windows'), dict):
+        win = config['windows']
+        out['windows'] = {
+            k: win.get(k) for k in ('capture_method', 'interaction', 'exe', 'start_exe', 'start_method')
+            if k in win
+        }
+    if isinstance(config.get('ocr'), dict):
+        ocr = config['ocr']
+        out['ocr'] = {k: ocr.get(k) for k in ('lib', 'auto_simplify') if k in ocr}
+    if isinstance(config.get('onetime_tasks'), (list, tuple)):
+        out['onetime_tasks_count'] = len(config['onetime_tasks'])
+    if isinstance(config.get('trigger_tasks'), (list, tuple)):
+        out['trigger_tasks_count'] = len(config['trigger_tasks'])
+    return out
+
+
 class OK:
     executor = None
     adb = None
@@ -798,8 +835,9 @@ class OK:
         config_logger_fn(self.config)
         from Mon.core.plugin_staging import apply_pending_plugin_changes
         self.plugin_change_results = apply_pending_plugin_changes()
-        logger.info(f"Monster-ww init {config.get('version')}, {sys.argv}, pid={os.getpid()} config: {config}")
+        logger.info(f"Monster-ww init {config.get('version')}, {sys.argv}, pid={os.getpid()} config: {summarize_config(config)}")
         if self.debug:
+            logger.debug(f"full config: {_mask_sensitive_config(config)}")
             logger.debug(f"environment contains {len(os.environ)} entries")
         # pyappify logs printf-style (log.info("%s", value)), which ok's Logger does not accept.
         from Mon.util.logger import get_std_logger
@@ -1211,7 +1249,7 @@ class OK:
         from Mon.task.TaskExecutor import TaskExecutor
         from Mon.util.file import install_path_isascii
 
-        logger.info(f"do_init, config: {self.config}")
+        logger.info(f"do_init, config: {summarize_config(self.config)}")
         self.init_device_manager()
         from Mon.core.screenshot import Screenshot
         self.screenshot = Screenshot(self.exit_event, self.debug)

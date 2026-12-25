@@ -546,8 +546,13 @@ class MainWindow(KitWindow):
         version_change = get_startup_version_change()
         if not version_change:
             return
+        shown = self.main_window_config.get('startup_notice_version')
+        if shown == version_change.to_version:
+            logger.debug(f'skip startup version change notice, already shown for {shown}')
+            return
 
         logger.info(f'show startup version change on about tab {version_change.title}')
+        self.main_window_config['startup_notice_version'] = version_change.to_version
         self.switch_to(self.about_tab)
 
     def showEvent(self, event):
@@ -689,7 +694,7 @@ class MainWindow(KitWindow):
             self.ok_config['window_y'] = geometry.y()
             self.ok_config['window_width'] = geometry.width()
             self.ok_config['window_height'] = geometry.height()
-        logger.info(f'Window geometry updated in ok_config {self.ok_config}')
+        logger.debug(f'Window geometry updated in ok_config {self.ok_config}')
 
     # --- executor events ------------------------------------------------------
 
@@ -825,11 +830,11 @@ class MainWindow(KitWindow):
 
     def closeEvent(self, event):
         if self.app.exit_event.is_set():
-            logger.info("Window closed exit_event.is_set")
+            logger.info("window closed, exit_event_set=True")
             event.accept()
             return
         else:
-            logger.info(f"Window closed exit_event.is not set {self.do_not_quit}")
+            logger.info(f"window closed, exit_event_set=False, do_not_quit={self.do_not_quit}")
             to_tray = self.basic_global_config.get('Minimize Window to System Tray when Closing')
             if to_tray:
                 event.ignore()

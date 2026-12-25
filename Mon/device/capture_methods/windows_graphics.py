@@ -194,7 +194,7 @@ class WindowsGraphicsCaptureMethod(BaseWindowsCaptureMethod):
                 self.close()
                 return False
             elif not self.hwnd_window.exists:
-                logger.warning('start_or_stop not self.hwnd_window.exists')
+                logger.debug('start_or_stop not self.hwnd_window.exists')
                 self.close()
                 return False
 

@@ -153,13 +153,23 @@ class TaskExecutor:
 
     def load_tr(self):
         locale_name = self.locale.name() if hasattr(self.locale, "name") else str(self.locale)
+        if getattr(self, '_loaded_tr_locale', None) == locale_name:
+            return
         try:
             from Mon.core.translation import get_ocr_translations
             self.ocr_po_translation = get_ocr_translations(locale_name)
             self.ocr_po_translation.install()
+            self._loaded_tr_locale = locale_name
             logger.info(f'translation ocr installed for {locale_name}')
-        except:
-            logger.info(f'install ocr translations error for {locale_name}')
+        except FileNotFoundError:
+            self._loaded_tr_locale = locale_name
+            self.ocr_po_translation = None
+            if locale_name.startswith('zh'):
+                logger.debug(f'ocr translation not shipped for source locale {locale_name}')
+            else:
+                logger.warning(f'ocr translation missing for {locale_name}')
+        except Exception:
+            logger.warning(f'install ocr translations failed for {locale_name}', exc_info=True)
             self.ocr_po_translation = None
 
     @property
