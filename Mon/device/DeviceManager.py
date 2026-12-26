@@ -983,7 +983,7 @@ class DeviceManager:
                 self.capture_method = BrowserCaptureMethod(
                     self.browser_config, self.exit_event, global_config=self.global_config)
                 communicate.overlay_source_changed.emit()
-            if not isinstance(self.interaction, BrowserInteraction):
+            if not isinstance(self.interaction, BrowserInteraction) or getattr(self.interaction, 'capture', None) is not self.capture_method:
                 self.interaction = BrowserInteraction(self.capture_method)
 
             if not self.capture_method.connected():
