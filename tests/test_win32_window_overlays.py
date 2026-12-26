@@ -61,6 +61,9 @@ class FakeDesktop:
             patch.object(win32_window, 'get_exe_by_hwnd',
                          lambda h: (w[h]['path'].rsplit('\\', 1)[-1], w[h]['path'], [])),
             patch.object(win32_window, 'get_window_bounds', lambda h: (0, 0, 0, 0, 800, 600, 1.0)),
+            # These cases assert the image-path matching rules, so pin the switch on
+            # instead of depending on the shipped default (same-pid only).
+            patch.object(win32_window, '_overlay_process_check_enabled', lambda: True),
         ]
 
     def __enter__(self):
@@ -72,6 +75,36 @@ class FakeDesktop:
     def __exit__(self, *exc):
         for p in reversed(self._patches):
             p.stop()
+
+
+class FakeDesktopSamePid(FakeDesktop):
+    """Same fixture with the process image check disabled (the shipped default)."""
+
+    def __init__(self):
+        super().__init__()
+        self.pids = {}
+
+    def add(self, hwnd, class_name, path=GAME, visible=True, enabled=True, parent=0, title='', pid=None):
+        self.pids[hwnd] = pid if pid is not None else 100
+        return super().add(hwnd, class_name, path=path, visible=visible, enabled=enabled, parent=parent, title=title)
+
+    def patches(self):
+        w = self.windows
+        return [
+            patch('win32gui.IsWindow', lambda h: h in w),
+            patch('win32gui.IsWindowVisible', lambda h: w[h]['visible']),
+            patch('win32gui.IsWindowEnabled', lambda h: w[h]['enabled']),
+            patch('win32gui.GetClassName', lambda h: w[h]['class_name']),
+            patch('win32gui.GetWindowText', lambda h: w[h]['title']),
+            patch('win32gui.EnumWindows', self.enum_windows),
+            patch('win32gui.GetTopWindow', self.get_top_window),
+            patch('win32gui.GetWindow', self.get_window),
+            patch('win32process.GetWindowThreadProcessId', lambda h: (0, self.pids.get(h, 100))),
+            patch.object(win32_window, 'get_exe_by_hwnd',
+                         lambda h: (w[h]['path'].rsplit('\\', 1)[-1], w[h]['path'], [])),
+            patch.object(win32_window, 'get_window_bounds', lambda h: (0, 0, 0, 0, 800, 600, 1.0)),
+            patch.object(win32_window, '_overlay_process_check_enabled', lambda: False),
+        ]
 
 
 def main_info(hwnd=1, path=GAME):
@@ -120,6 +153,28 @@ class TestFindOverlayHwnds(unittest.TestCase):
     def test_main_window_without_exe_path_has_no_overlays(self):
         with FakeDesktop().add(30, '#32770').add(1, 'UnrealWindow'):
             self.assertEqual([1], [w.hwnd for w in find_overlay_hwnds(main_info(path=None), ['#32770'])])
+
+
+class TestFindOverlayHwndsSamePidOnly(unittest.TestCase):
+    """Default mode: overlays are matched by pid, never by querying the process image."""
+
+    def test_same_pid_overlay_is_listed_without_image_query(self):
+        desktop = (FakeDesktopSamePid()
+                   .add(30, '#32770', path=r'C:\Other\app.exe', pid=100)
+                   .add(1, 'UnrealWindow', pid=100))
+        with desktop, patch.object(win32_window, 'get_exe_by_hwnd',
+                                   side_effect=AssertionError('image query must not run')):
+            hwnds = find_overlay_hwnds(main_info(), ['#32770'])
+        self.assertEqual([30, 1], [w.hwnd for w in hwnds])
+
+    def test_other_process_dialog_is_rejected(self):
+        desktop = (FakeDesktopSamePid()
+                   .add(30, '#32770', path=r'C:\Other\app.exe', pid=200)
+                   .add(1, 'UnrealWindow', pid=100))
+        with desktop, patch.object(win32_window, 'get_exe_by_hwnd',
+                                   side_effect=AssertionError('image query must not run')):
+            hwnds = find_overlay_hwnds(main_info(), ['#32770'])
+        self.assertEqual([1], [w.hwnd for w in hwnds])
 
 
 class TestFindHwndOverlays(unittest.TestCase):

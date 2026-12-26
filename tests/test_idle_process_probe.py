@@ -110,11 +110,43 @@ class TestDeviceManagerAdbScan(unittest.TestCase):
         manager.do_start = Mock()
         manager.exit_event = Mock()
         manager.exit_event.is_set.return_value = True
-        manager.do_refresh()
+        with patch.object(DeviceManager, '_idle_refresh_skipped', return_value=False):
+            manager.do_refresh()
         manager.refresh_emulators.assert_not_called()
         manager.refresh_phones.assert_not_called()
         manager.update_pc_device.assert_called_once()
         manager.update_browser_device.assert_called_once()
+
+    def test_idle_refresh_is_skipped_entirely(self):
+        manager = self._manager()
+        manager.refresh_emulators = Mock()
+        manager.refresh_phones = Mock()
+        manager.update_pc_device = Mock()
+        manager.update_browser_device = Mock()
+        manager.do_start = Mock()
+        manager.exit_event = Mock()
+        manager.exit_event.is_set.return_value = False
+        with patch.object(DeviceManager, '_idle_refresh_skipped', return_value=True):
+            manager.do_refresh()
+        manager.refresh_emulators.assert_not_called()
+        manager.refresh_phones.assert_not_called()
+        manager.update_pc_device.assert_not_called()
+        manager.update_browser_device.assert_not_called()
+        manager.do_start.assert_not_called()
+
+    def test_idle_refresh_guard_honours_forced_adb_scan(self):
+        manager = self._manager()
+        manager._force_adb_scan = True
+        with patch('Mon.device.capture_methods.hwnd_window.idle_device_refresh_skipped',
+                   return_value=True):
+            self.assertFalse(manager._idle_refresh_skipped())
+        manager._force_adb_scan = False
+        with patch('Mon.device.capture_methods.hwnd_window.idle_device_refresh_skipped',
+                   return_value=True):
+            self.assertTrue(manager._idle_refresh_skipped())
+        with patch('Mon.device.capture_methods.hwnd_window.idle_device_refresh_skipped',
+                   return_value=False):
+            self.assertFalse(manager._idle_refresh_skipped())
 
     def test_force_adb_refresh_scans_once(self):
         manager = self._manager()
@@ -162,21 +194,44 @@ def _fake_basic_config(config):
 class TestWindowPollOptions(unittest.TestCase):
     def test_poll_interval_default_and_bounds(self):
         with _fake_basic_config({}):
-            self.assertEqual(hwnd_window.window_poll_interval_seconds(), 0.2)
-        with _fake_basic_config({'Window Poll Interval (ms)': 1000}):
             self.assertEqual(hwnd_window.window_poll_interval_seconds(), 1.0)
+        with _fake_basic_config({'Window Poll Interval (ms)': 200}):
+            self.assertEqual(hwnd_window.window_poll_interval_seconds(), 0.2)
         with _fake_basic_config({'Window Poll Interval (ms)': 10}):
             self.assertEqual(hwnd_window.window_poll_interval_seconds(), 0.05)
         with _fake_basic_config({'Window Poll Interval (ms)': 99999}):
             self.assertEqual(hwnd_window.window_poll_interval_seconds(), 5.0)
         with _fake_basic_config({'Window Poll Interval (ms)': 'bad'}):
-            self.assertEqual(hwnd_window.window_poll_interval_seconds(), 0.2)
+            self.assertEqual(hwnd_window.window_poll_interval_seconds(), 1.0)
 
-    def test_lazy_polling_default_off_and_configurable(self):
+    def test_lazy_polling_default_on_and_configurable(self):
         with _fake_basic_config({}):
-            self.assertFalse(hwnd_window.lazy_window_polling_enabled())
-        with _fake_basic_config({'Lazy Window Polling': True}):
             self.assertTrue(hwnd_window.lazy_window_polling_enabled())
+        with _fake_basic_config({'Lazy Window Polling': False}):
+            self.assertFalse(hwnd_window.lazy_window_polling_enabled())
+
+    def test_skip_device_refresh_default_on_and_configurable(self):
+        with _fake_basic_config({}):
+            self.assertTrue(hwnd_window.skip_device_refresh_when_idle())
+        with _fake_basic_config({'Skip Device Refresh When Idle': False}):
+            self.assertFalse(hwnd_window.skip_device_refresh_when_idle())
+
+    def test_idle_helpers_combine_option_and_task_state(self):
+        with patch.object(hwnd_window, 'lazy_window_polling_enabled', return_value=True), \
+                patch.object(hwnd_window, '_has_active_task', return_value=False):
+            self.assertTrue(hwnd_window.idle_polling_active())
+        with patch.object(hwnd_window, 'lazy_window_polling_enabled', return_value=True), \
+                patch.object(hwnd_window, '_has_active_task', return_value=True):
+            self.assertFalse(hwnd_window.idle_polling_active())
+        with patch.object(hwnd_window, 'lazy_window_polling_enabled', return_value=False), \
+                patch.object(hwnd_window, '_has_active_task', return_value=False):
+            self.assertFalse(hwnd_window.idle_polling_active())
+        with patch.object(hwnd_window, 'skip_device_refresh_when_idle', return_value=True), \
+                patch.object(hwnd_window, '_has_active_task', return_value=False):
+            self.assertTrue(hwnd_window.idle_device_refresh_skipped())
+        with patch.object(hwnd_window, 'skip_device_refresh_when_idle', return_value=True), \
+                patch.object(hwnd_window, '_has_active_task', return_value=True):
+            self.assertFalse(hwnd_window.idle_device_refresh_skipped())
 
     def test_has_active_task_states(self):
         with patch.dict('sys.modules', {'Mon': SimpleNamespace(og=SimpleNamespace())}):
@@ -233,8 +288,40 @@ class TestWindowPollOptions(unittest.TestCase):
         window.do_update_window_size.assert_called_once()
         self.assertEqual(window.stop_event.waits, [0.2])
 
+    def _frame_window(self):
+        window = object.__new__(hwnd_window.HwndWindow)
+        window.frame_width = 0
+        window.frame_height = 0
+        window.frame_aspect_ratio = 0
+        window.hwnd = 123
+        window._idle_refresh_pending = False
+        window.do_update_window_size = Mock()
+        return window
+
+    def test_update_frame_size_skips_enumeration_while_idle(self):
+        window = self._frame_window()
+        with patch.object(hwnd_window, 'idle_polling_active', return_value=True):
+            window.update_frame_size(1600, 900)
+        window.do_update_window_size.assert_not_called()
+        self.assertEqual(window.hwnd, 0)
+        self.assertTrue(window._idle_refresh_pending)
+        self.assertEqual((window.frame_width, window.frame_height), (1600, 900))
+
+    def test_update_frame_size_enumerates_when_active(self):
+        window = self._frame_window()
+        with patch.object(hwnd_window, 'idle_polling_active', return_value=False):
+            window.update_frame_size(1600, 900)
+        window.do_update_window_size.assert_called_once()
+        self.assertFalse(window._idle_refresh_pending)
+
 
 class TestOverlayProcessCheckSwitch(unittest.TestCase):
+    def test_default_is_same_pid_only(self):
+        with _fake_basic_config({}):
+            self.assertFalse(win32_window._overlay_process_check_enabled())
+        with _fake_basic_config({'Verify Overlay Process': True}):
+            self.assertTrue(win32_window._overlay_process_check_enabled())
+
     def _run(self, verify, pid_map):
         main = win32_window.HwndInfo(1, r'C:\Games\Game\Game.exe', 1920, 1080, 0, 0, 'Game', 'UnrealWindow', 1.0)
         overlay_hwnd = 2
