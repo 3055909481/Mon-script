@@ -103,9 +103,10 @@ _basic_options_default = {
     MCP_HOST: '127.0.0.1',
     MCP_PORT: 8765,
     MCP_PASSWORD: '',
-    'Window Poll Interval (ms)': 200,
-    'Lazy Window Polling': False,
-    'Verify Overlay Process': True,
+    'Window Poll Interval (ms)': 1000,
+    'Lazy Window Polling': True,
+    'Verify Overlay Process': False,
+    'Skip Device Refresh When Idle': True,
 }
 _basic_options_group = {
     'Auto Start Game When App Starts': BASIC_GROUP_GAME,
@@ -131,6 +132,7 @@ _basic_options_group = {
     'Window Poll Interval (ms)': BASIC_GROUP_GAME,
     'Lazy Window Polling': BASIC_GROUP_GAME,
     'Verify Overlay Process': BASIC_GROUP_GAME,
+    'Skip Device Refresh When Idle': BASIC_GROUP_GAME,
 }
 _shortcut_options_default = {
     CREATE_START_MENU_SHORTCUT: True,
@@ -190,9 +192,10 @@ _basic_options_description = {ENABLE_MCP_SERVER: 'Allow local coding agents to c
                               MCP_APPLY: 'Restart the running MCP server to apply Host, Port, and Password changes',
                               'Start/Stop': 'HotKey',
                               'Trigger Interval': 'Increase Delay between Trigger Tasks to Reduce CPU/GPU Usage(Milliseconds)',
-                              'Window Poll Interval (ms)': 'Game window state poll interval in milliseconds (default 200, 50-5000). Larger values reduce idle window enumeration but slow window/resolution change detection',
-                              'Lazy Window Polling': 'When enabled, poll the game window only while a task is running/queued/starting; idle time performs no window enumeration (default off)',
-                              'Verify Overlay Process': 'When enabled (default), overlays are matched by process image path (game install dir); when off, only same-process id is checked without querying the process image',
+                              'Window Poll Interval (ms)': 'Game window state poll interval in milliseconds (default 1000, 50-5000). Larger values reduce window enumeration but slow window/resolution change detection while a task runs',
+                              'Lazy Window Polling': 'When enabled (default), poll the game window only while a task is running/queued/starting; idle time performs no window enumeration and no process image query',
+                              'Verify Overlay Process': 'When enabled, overlays are matched by process image path (game install dir); when off (default), only same-process id is checked without querying the process image',
+                              'Skip Device Refresh When Idle': 'When enabled (default), the periodic device refresh is skipped while no task is running/queued/starting: no window search, no process image query and no capture object rebuild. The device list refreshes as soon as a task starts',
                               **_shortcut_options_description}
 
 

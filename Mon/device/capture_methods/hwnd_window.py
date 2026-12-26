@@ -33,7 +33,7 @@ _audio_retry_lock = threading.Lock()
 
 # Window polling options (Basic Options). Defaults preserve the legacy 0.2s
 # always-on polling; both options are opt-in tuning knobs.
-WINDOW_POLL_INTERVAL_DEFAULT_MS = 200
+WINDOW_POLL_INTERVAL_DEFAULT_MS = 1000
 WINDOW_POLL_INTERVAL_MIN_MS = 50
 WINDOW_POLL_INTERVAL_MAX_MS = 5000
 LAZY_POLL_IDLE_INTERVAL = 1.0
@@ -63,7 +63,11 @@ def window_poll_interval_seconds():
 
 
 def lazy_window_polling_enabled():
-    return bool(_basic_option('Lazy Window Polling', False))
+    return bool(_basic_option('Lazy Window Polling', True))
+
+
+def skip_device_refresh_when_idle():
+    return bool(_basic_option('Skip Device Refresh When Idle', True))
 
 
 def _has_active_task():
@@ -98,6 +102,16 @@ def _has_active_task():
         return False
     except Exception:
         return False
+
+
+def idle_polling_active():
+    """True when lazy polling is on and nothing is running: touch no game window at all."""
+    return lazy_window_polling_enabled() and not _has_active_task()
+
+
+def idle_device_refresh_skipped():
+    """True when a periodic device refresh must not probe the game while nothing runs."""
+    return skip_device_refresh_when_idle() and not _has_active_task()
 
 
 class HwndWindow:
@@ -147,6 +161,7 @@ class HwndWindow:
         self.top_hwnd_class = top_hwnd_class
         self.pos_valid = False
         self._hwnd_title = ""
+        self._idle_refresh_pending = False
         self.monitors_bounds = get_monitors_bounds()
         # Size requested with --resize, kept in force by check_enforced_size (see enforce_size).
         self._enforced_size = None
@@ -390,13 +405,20 @@ class HwndWindow:
                 self.frame_aspect_ratio = width / height
                 logger.debug(f"HwndWindow: frame ratio: width: {width}, height: {height}")
         self.hwnd = 0
+        if idle_polling_active():
+            # Idle: a refresh-driven geometry update must not enumerate windows or
+            # query process images. The poll thread picks the window up as soon as
+            # a task becomes active.
+            self._idle_refresh_pending = True
+            logger.debug('update_frame_size skipped while idle')
+            return
         self.do_update_window_size()
 
     def update_window_size(self):
         try:
             while not self.app_exit_event.is_set() and not self.stop_event.is_set():
                 interval = window_poll_interval_seconds()
-                if lazy_window_polling_enabled() and not _has_active_task():
+                if idle_polling_active():
                     # Idle: skip window enumeration and process image queries entirely.
                     self.stop_event.wait(max(interval, LAZY_POLL_IDLE_INTERVAL))
                     continue

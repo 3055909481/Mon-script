@@ -278,6 +278,21 @@ class DeviceManager:
             self._force_adb_scan = True
         return self.handler.post(self.do_refresh, remove_existing=True, skip_if_running=True)
 
+    def _idle_refresh_skipped(self):
+        """Whether this periodic refresh must be skipped because nothing is running.
+
+        An explicit ADB scan request always wins, so the manual refresh button and
+        task-driven refreshes keep working.
+        """
+        if bool(getattr(self, '_force_adb_scan', False)):
+            return False
+        try:
+            from Mon.device.capture_methods.hwnd_window import idle_device_refresh_skipped
+        except Exception as exc:
+            logger.debug('idle refresh guard unavailable: %s', exc)
+            return False
+        return idle_device_refresh_skipped()
+
     def _should_scan_adb(self, force=False):
         """Whether this refresh may touch ADB/emulators.
 
@@ -482,6 +497,12 @@ class DeviceManager:
                 and preferred.get('device') == 'windows' and self._active_capture() == CHILD_SESSION)
 
     def do_refresh(self, current=False):
+        if self._idle_refresh_skipped():
+            # Idle: no window search, no process image query and no capture object
+            # rebuild. The device list refreshes as soon as a task becomes active.
+            logger.debug('idle: skip device refresh')
+            communicate.adb_devices.emit(True)
+            return
         try:
             force_adb = bool(getattr(self, '_force_adb_scan', False))
             self._force_adb_scan = False

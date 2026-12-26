@@ -250,18 +250,18 @@ def _same_install(path, main_path):
 
 
 def _overlay_process_check_enabled():
-    """Whether overlays are matched by process image path (default) or same-pid only."""
+    """Whether overlays are matched by process image path or same-pid only (default)."""
     try:
         from Mon import og
         global_config = getattr(og, 'global_config', None)
         if global_config is None:
-            return True
+            return False
         config = global_config.get_config('Basic Options')
         if isinstance(config, dict):
-            return bool(config.get('Verify Overlay Process', True))
+            return bool(config.get('Verify Overlay Process', False))
     except Exception:
         pass
-    return True
+    return False
 
 
 def find_overlay_hwnds(main, top_hwnd_class):

@@ -8,7 +8,7 @@ from Mon.util.handler import ExitEvent, Handler
 
 
 class TestHwndWindowUpdateWindow(unittest.TestCase):
-    def test_update_window_sets_hwnd_classes_before_refresh(self):
+    def _window(self):
         win = object.__new__(HwndWindow)
         win.frame_width = 0
         win.frame_height = 0
@@ -16,6 +16,11 @@ class TestHwndWindowUpdateWindow(unittest.TestCase):
         win.hwnd = 123
         win.hwnd_class = 'UnrealWindow'
         win.top_hwnd_class = None
+        win._idle_refresh_pending = False
+        return win
+
+    def test_update_window_sets_hwnd_classes_before_refresh(self):
+        win = self._window()
 
         seen = {}
 
@@ -27,20 +32,42 @@ class TestHwndWindowUpdateWindow(unittest.TestCase):
 
         win.do_update_window_size = fake_do_update_window_size
 
-        win.update_window(
-            title=None,
-            exe_name=['NTEGame.exe'],
-            frame_width=0,
-            frame_height=0,
-            player_id=-1,
-            hwnd_class='Qt51517QWindowOwnDC',
-            top_hwnd_class=['Qt51517QWindowToolSaveBitsOwnDC'],
-        )
+        with patch('Mon.device.capture_methods.hwnd_window.idle_polling_active', return_value=False):
+            win.update_window(
+                title=None,
+                exe_name=['NTEGame.exe'],
+                frame_width=0,
+                frame_height=0,
+                player_id=-1,
+                hwnd_class='Qt51517QWindowOwnDC',
+                top_hwnd_class=['Qt51517QWindowToolSaveBitsOwnDC'],
+            )
 
         self.assertEqual(seen['exe_names'], ['NTEGame.exe'])
         self.assertEqual(seen['hwnd_class'], 'Qt51517QWindowOwnDC')
         self.assertEqual(seen['top_hwnd_class'], ['Qt51517QWindowToolSaveBitsOwnDC'])
         self.assertEqual(seen['hwnd_before_find'], 0)
+
+    def test_update_window_does_not_refresh_while_idle(self):
+        win = self._window()
+        win.do_update_window_size = MagicMock()
+
+        with patch('Mon.device.capture_methods.hwnd_window.idle_polling_active', return_value=True):
+            win.update_window(
+                title=None,
+                exe_name=['NTEGame.exe'],
+                frame_width=1600,
+                frame_height=900,
+                player_id=-1,
+                hwnd_class='Qt51517QWindowOwnDC',
+                top_hwnd_class=None,
+            )
+
+        win.do_update_window_size.assert_not_called()
+        self.assertEqual(win.hwnd, 0)
+        self.assertTrue(win._idle_refresh_pending)
+        self.assertEqual(win.hwnd_class, 'Qt51517QWindowOwnDC')
+        self.assertEqual(win.exe_names, ['NTEGame.exe'])
 
 
 class TestDeviceManagerEnsureCaptureSync(unittest.TestCase):
