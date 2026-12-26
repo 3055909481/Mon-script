@@ -1,8 +1,10 @@
 """Idle-time process probing guards: QUERY_LIMITED image lookup, lazy cmdline, PC ADB skip."""
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from Mon.device.DeviceManager import DeviceManager
+from Mon.device.capture_methods import hwnd_window
 from Mon.util import win32_window
 
 GAME_EXE = 'Client-Win64-Shipping.exe'
@@ -133,6 +135,140 @@ class TestDeviceManagerAdbScan(unittest.TestCase):
         self.assertFalse(manager._force_adb_scan)
         manager.do_refresh()
         manager.refresh_emulators.assert_called_once()
+
+
+class _FakeEvent:
+    def __init__(self):
+        self._set = False
+        self.waits = []
+
+    def is_set(self):
+        return self._set
+
+    def set(self):
+        self._set = True
+
+    def wait(self, timeout=None):
+        self.waits.append(timeout)
+        self._set = True
+        return True
+
+
+def _fake_basic_config(config):
+    fake_og = SimpleNamespace(global_config=SimpleNamespace(get_config=lambda name: config))
+    return patch.dict('sys.modules', {'Mon': SimpleNamespace(og=fake_og)})
+
+
+class TestWindowPollOptions(unittest.TestCase):
+    def test_poll_interval_default_and_bounds(self):
+        with _fake_basic_config({}):
+            self.assertEqual(hwnd_window.window_poll_interval_seconds(), 0.2)
+        with _fake_basic_config({'Window Poll Interval (ms)': 1000}):
+            self.assertEqual(hwnd_window.window_poll_interval_seconds(), 1.0)
+        with _fake_basic_config({'Window Poll Interval (ms)': 10}):
+            self.assertEqual(hwnd_window.window_poll_interval_seconds(), 0.05)
+        with _fake_basic_config({'Window Poll Interval (ms)': 99999}):
+            self.assertEqual(hwnd_window.window_poll_interval_seconds(), 5.0)
+        with _fake_basic_config({'Window Poll Interval (ms)': 'bad'}):
+            self.assertEqual(hwnd_window.window_poll_interval_seconds(), 0.2)
+
+    def test_lazy_polling_default_off_and_configurable(self):
+        with _fake_basic_config({}):
+            self.assertFalse(hwnd_window.lazy_window_polling_enabled())
+        with _fake_basic_config({'Lazy Window Polling': True}):
+            self.assertTrue(hwnd_window.lazy_window_polling_enabled())
+
+    def test_has_active_task_states(self):
+        with patch.dict('sys.modules', {'Mon': SimpleNamespace(og=SimpleNamespace())}):
+            self.assertFalse(hwnd_window._has_active_task())
+        executor = SimpleNamespace(current_task=object(), onetime_task_queue=None)
+        with patch.dict('sys.modules', {'Mon': SimpleNamespace(og=SimpleNamespace(executor=executor))}):
+            self.assertTrue(hwnd_window._has_active_task())
+        executor = SimpleNamespace(current_task=None, onetime_task_queue=[object()])
+        with patch.dict('sys.modules', {'Mon': SimpleNamespace(og=SimpleNamespace(executor=executor))}):
+            self.assertTrue(hwnd_window._has_active_task())
+        controller = SimpleNamespace(_active_task=object())
+        with patch.dict('sys.modules', {'Mon': SimpleNamespace(og=SimpleNamespace(app=SimpleNamespace(start_controller=controller)))}):
+            self.assertTrue(hwnd_window._has_active_task())
+        controller = SimpleNamespace(_pending=(None, [object()]))
+        with patch.dict('sys.modules', {'Mon': SimpleNamespace(og=SimpleNamespace(app=SimpleNamespace(start_controller=controller)))}):
+            self.assertTrue(hwnd_window._has_active_task())
+
+    def _window(self):
+        window = object.__new__(hwnd_window.HwndWindow)
+        window.app_exit_event = _FakeEvent()
+        window.stop_event = _FakeEvent()
+        window.hwnd = 0
+        window.mute_option = {'Mute Game while in Background': False}
+        window.do_update_window_size = Mock()
+        window.check_enforced_size = Mock()
+        return window
+
+    def test_lazy_idle_skips_window_enumeration(self):
+        window = self._window()
+        with patch.object(hwnd_window, 'lazy_window_polling_enabled', return_value=True), \
+                patch.object(hwnd_window, '_has_active_task', return_value=False), \
+                patch.object(hwnd_window, 'window_poll_interval_seconds', return_value=0.2):
+            window.update_window_size()
+        window.do_update_window_size.assert_not_called()
+        window.check_enforced_size.assert_not_called()
+        self.assertEqual(window.stop_event.waits, [1.0])
+
+    def test_lazy_active_task_polls_at_configured_interval(self):
+        window = self._window()
+        with patch.object(hwnd_window, 'lazy_window_polling_enabled', return_value=True), \
+                patch.object(hwnd_window, '_has_active_task', return_value=True), \
+                patch.object(hwnd_window, 'window_poll_interval_seconds', return_value=0.5):
+            window.update_window_size()
+        window.do_update_window_size.assert_called_once()
+        window.check_enforced_size.assert_called_once()
+        self.assertEqual(window.stop_event.waits, [0.5])
+
+    def test_legacy_default_polls_every_interval(self):
+        window = self._window()
+        with patch.object(hwnd_window, 'lazy_window_polling_enabled', return_value=False), \
+                patch.object(hwnd_window, '_has_active_task', return_value=False), \
+                patch.object(hwnd_window, 'window_poll_interval_seconds', return_value=0.2):
+            window.update_window_size()
+        window.do_update_window_size.assert_called_once()
+        self.assertEqual(window.stop_event.waits, [0.2])
+
+
+class TestOverlayProcessCheckSwitch(unittest.TestCase):
+    def _run(self, verify, pid_map):
+        main = win32_window.HwndInfo(1, r'C:\Games\Game\Game.exe', 1920, 1080, 0, 0, 'Game', 'UnrealWindow', 1.0)
+        overlay_hwnd = 2
+        overlay_info = win32_window.HwndInfo(overlay_hwnd, r'C:\Games\Game\Game.exe', 800, 600, 0, 0, '', '#32770', 1.0)
+        with patch.object(win32_window, '_overlay_process_check_enabled', return_value=verify), \
+                patch.object(win32_window.win32gui, 'EnumWindows', lambda cb, extra: cb(overlay_hwnd, extra)), \
+                patch.object(win32_window.win32gui, 'IsWindow', lambda h: True), \
+                patch.object(win32_window.win32gui, 'IsWindowVisible', lambda h: True), \
+                patch.object(win32_window.win32gui, 'IsWindowEnabled', lambda h: True), \
+                patch.object(win32_window.win32gui, 'GetClassName', lambda h: '#32770'), \
+                patch.object(win32_window.win32process, 'GetWindowThreadProcessId',
+                             lambda h: (0, pid_map[h])), \
+                patch.object(win32_window, 'get_exe_by_hwnd',
+                             return_value=(GAME_EXE, r'C:\Games\Game\Game.exe', '')) as image_query, \
+                patch.object(win32_window, 'hwnd_info', return_value=overlay_info), \
+                patch.object(win32_window, 'expand_clickable_hwnds', lambda hwnds, main_hwnd=0, top_hwnd_class=None: hwnds), \
+                patch.object(win32_window, 'sort_hwnds_top_to_bottom', lambda hwnds: hwnds):
+            result = win32_window.find_overlay_hwnds(main, ['#32770'])
+        return result, image_query
+
+    def test_disabled_check_uses_same_pid_without_image_query(self):
+        result, image_query = self._run(False, {1: 100, 2: 100})
+        self.assertEqual([info.hwnd for info in result], [2, 1])
+        image_query.assert_not_called()
+
+    def test_disabled_check_rejects_other_process_dialog(self):
+        result, image_query = self._run(False, {1: 100, 2: 200})
+        self.assertEqual([info.hwnd for info in result], [1])
+        image_query.assert_not_called()
+
+    def test_enabled_check_keeps_image_path_matching(self):
+        result, image_query = self._run(True, {1: 100, 2: 100})
+        self.assertEqual([info.hwnd for info in result], [2, 1])
+        image_query.assert_called_once_with(2)
 
 
 if __name__ == '__main__':

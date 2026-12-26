@@ -103,6 +103,9 @@ _basic_options_default = {
     MCP_HOST: '127.0.0.1',
     MCP_PORT: 8765,
     MCP_PASSWORD: '',
+    'Window Poll Interval (ms)': 200,
+    'Lazy Window Polling': False,
+    'Verify Overlay Process': True,
 }
 _basic_options_group = {
     'Auto Start Game When App Starts': BASIC_GROUP_GAME,
@@ -125,6 +128,9 @@ _basic_options_group = {
     'Enable Blur': BASIC_GROUP_BLUR,
     'Blur Algorithm': BASIC_GROUP_BLUR,
     'Blur Interval': BASIC_GROUP_BLUR,
+    'Window Poll Interval (ms)': BASIC_GROUP_GAME,
+    'Lazy Window Polling': BASIC_GROUP_GAME,
+    'Verify Overlay Process': BASIC_GROUP_GAME,
 }
 _shortcut_options_default = {
     CREATE_START_MENU_SHORTCUT: True,
@@ -175,7 +181,8 @@ _basic_options_type = {ENABLE_MCP_SERVER: {'type': 'mcp_server'},
                        MCP_PORT: {'min': 1, 'max': 65535},
                        MCP_PASSWORD: {'type': 'line_edit', 'password': True},
                        MCP_APPLY: {'type': 'button', 'text': 'Restart MCP Server', 'callback': _apply_mcp_settings},
-                       'Start/Stop': {'type': "drop_down", 'options': ['None', 'F9', 'F10', 'F11', 'F12']}}
+                       'Start/Stop': {'type': "drop_down", 'options': ['None', 'F9', 'F10', 'F11', 'F12']},
+                       'Window Poll Interval (ms)': {'min': 50, 'max': 5000}}
 _basic_options_description = {ENABLE_MCP_SERVER: 'Allow local coding agents to control this app and run Python code',
                               MCP_HOST: 'IP address to bind the MCP server (127.0.0.1 for local only, 0.0.0.0 for LAN access)',
                               MCP_PORT: 'Port for the MCP server (1-65535; increments automatically if occupied)',
@@ -183,6 +190,9 @@ _basic_options_description = {ENABLE_MCP_SERVER: 'Allow local coding agents to c
                               MCP_APPLY: 'Restart the running MCP server to apply Host, Port, and Password changes',
                               'Start/Stop': 'HotKey',
                               'Trigger Interval': 'Increase Delay between Trigger Tasks to Reduce CPU/GPU Usage(Milliseconds)',
+                              'Window Poll Interval (ms)': 'Game window state poll interval in milliseconds (default 200, 50-5000). Larger values reduce idle window enumeration but slow window/resolution change detection',
+                              'Lazy Window Polling': 'When enabled, poll the game window only while a task is running/queued/starting; idle time performs no window enumeration (default off)',
+                              'Verify Overlay Process': 'When enabled (default), overlays are matched by process image path (game install dir); when off, only same-process id is checked without querying the process image',
                               **_shortcut_options_description}
 
 

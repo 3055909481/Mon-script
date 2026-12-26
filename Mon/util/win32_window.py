@@ -249,6 +249,21 @@ def _same_install(path, main_path):
     return path == main_path or path.startswith(os.path.dirname(main_path) + os.sep)
 
 
+def _overlay_process_check_enabled():
+    """Whether overlays are matched by process image path (default) or same-pid only."""
+    try:
+        from Mon import og
+        global_config = getattr(og, 'global_config', None)
+        if global_config is None:
+            return True
+        config = global_config.get_config('Basic Options')
+        if isinstance(config, dict):
+            return bool(config.get('Verify Overlay Process', True))
+    except Exception:
+        pass
+    return True
+
+
 def find_overlay_hwnds(main, top_hwnd_class):
     """The main window and the overlays that belong to it, top to bottom.
 
@@ -262,14 +277,24 @@ def find_overlay_hwnds(main, top_hwnd_class):
     if not top_hwnd_class:
         return [main]
     overlays = []
+    verify_process = _overlay_process_check_enabled()
 
     def collect(hwnd, _):
         try:
             if (hwnd != main.hwnd and _is_usable(hwnd)
                     and _match_class_name(win32gui.GetClassName(hwnd), top_hwnd_class) >= 0):
-                full_path = get_exe_by_hwnd(hwnd)[1]
-                if _same_install(full_path, main.full_path):
-                    overlays.append(hwnd_info(hwnd, full_path))
+                if verify_process:
+                    full_path = get_exe_by_hwnd(hwnd)[1]
+                    if not _same_install(full_path, main.full_path):
+                        return True
+                else:
+                    # Same-process only: no image query / OpenProcess.
+                    _, pid = win32process.GetWindowThreadProcessId(hwnd)
+                    _, main_pid = win32process.GetWindowThreadProcessId(main.hwnd)
+                    if pid != main_pid:
+                        return True
+                    full_path = main.full_path
+                overlays.append(hwnd_info(hwnd, full_path))
         except Exception as e:
             logger.debug(f'find_overlay_hwnds skipped {hwnd}: {e}')
         return True

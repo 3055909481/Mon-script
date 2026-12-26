@@ -31,6 +31,74 @@ _E_NOTFOUND = -2147023728  # HRESULT_FROM_WIN32(ERROR_NOT_FOUND)
 _audio_retry_after = {}
 _audio_retry_lock = threading.Lock()
 
+# Window polling options (Basic Options). Defaults preserve the legacy 0.2s
+# always-on polling; both options are opt-in tuning knobs.
+WINDOW_POLL_INTERVAL_DEFAULT_MS = 200
+WINDOW_POLL_INTERVAL_MIN_MS = 50
+WINDOW_POLL_INTERVAL_MAX_MS = 5000
+LAZY_POLL_IDLE_INTERVAL = 1.0
+
+
+def _basic_option(key, default):
+    try:
+        from Mon import og
+        global_config = getattr(og, 'global_config', None)
+        if global_config is None:
+            return default
+        config = global_config.get_config('Basic Options')
+        if isinstance(config, dict) and key in config:
+            return config.get(key, default)
+    except Exception:
+        pass
+    return default
+
+
+def window_poll_interval_seconds():
+    try:
+        ms = float(_basic_option('Window Poll Interval (ms)', WINDOW_POLL_INTERVAL_DEFAULT_MS))
+    except (TypeError, ValueError):
+        ms = float(WINDOW_POLL_INTERVAL_DEFAULT_MS)
+    ms = max(float(WINDOW_POLL_INTERVAL_MIN_MS), min(float(WINDOW_POLL_INTERVAL_MAX_MS), ms))
+    return ms / 1000.0
+
+
+def lazy_window_polling_enabled():
+    return bool(_basic_option('Lazy Window Polling', False))
+
+
+def _has_active_task():
+    """True when a one-time task is running, queued or pending start."""
+    try:
+        from Mon import og
+    except Exception:
+        return False
+    try:
+        executor = getattr(og, 'executor', None) or getattr(getattr(og, 'app', None), 'executor', None)
+        if executor is not None:
+            if getattr(executor, 'current_task', None) is not None:
+                return True
+            queue_obj = getattr(executor, 'onetime_task_queue', None)
+            if queue_obj is not None:
+                try:
+                    if len(queue_obj) > 0:
+                        return True
+                except Exception:
+                    pass
+        controller = getattr(getattr(og, 'app', None), 'start_controller', None)
+        if controller is not None:
+            if controller.__dict__.get('_active_task') is not None:
+                return True
+            pending_pair = getattr(controller, '_pending', None)
+            if isinstance(pending_pair, (tuple, list)) and len(pending_pair) == 2:
+                p_tasks = pending_pair[1]
+                if p_tasks:
+                    for ptask in p_tasks:
+                        if ptask is not None:
+                            return True
+        return False
+    except Exception:
+        return False
+
 
 class HwndWindow:
     _last_keep_on_top = -KEEP_ON_TOP_INTERVAL
@@ -327,12 +395,17 @@ class HwndWindow:
     def update_window_size(self):
         try:
             while not self.app_exit_event.is_set() and not self.stop_event.is_set():
+                interval = window_poll_interval_seconds()
+                if lazy_window_polling_enabled() and not _has_active_task():
+                    # Idle: skip window enumeration and process image queries entirely.
+                    self.stop_event.wait(max(interval, LAZY_POLL_IDLE_INTERVAL))
+                    continue
                 self.do_update_window_size()
                 try:
                     self.check_enforced_size()
                 except Exception as error:
                     logger.error(f'check_enforced_size exception: {error}')
-                time.sleep(0.2)
+                self.stop_event.wait(interval)
             if self.hwnd and self.mute_option.get('Mute Game while in Background'):
                 logger.info(f'exit reset mute state to 0')
                 set_mute_state(self.hwnd, 0)
