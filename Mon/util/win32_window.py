@@ -45,41 +45,83 @@ def is_window_minimized(hWnd):
     return user32.IsIconic(hWnd) != 0
 
 
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+_PROCESS_IMAGE_BUFFER_SIZE = 32768
+
+
+def _query_full_process_image_name(pid):
+    """Return the process image path using only PROCESS_QUERY_LIMITED_INFORMATION.
+
+    Deliberately does not touch psutil or the process PEB: the window poller calls
+    this for every matching window (including a protected game process), and a
+    VM_READ handle + PEB read on the game process is indistinguishable from a
+    cheat/script probe to kernel anti-cheat callbacks.
+    """
+    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel32.OpenProcess.restype = ctypes.wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = [ctypes.wintypes.DWORD, ctypes.wintypes.BOOL, ctypes.wintypes.DWORD]
+    kernel32.QueryFullProcessImageNameW.restype = ctypes.wintypes.BOOL
+    kernel32.QueryFullProcessImageNameW.argtypes = [
+        ctypes.wintypes.HANDLE, ctypes.wintypes.DWORD,
+        ctypes.wintypes.LPWSTR, ctypes.POINTER(ctypes.wintypes.DWORD),
+    ]
+    kernel32.CloseHandle.restype = ctypes.wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [ctypes.wintypes.HANDLE]
+    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        return ""
+    try:
+        buffer = ctypes.create_unicode_buffer(_PROCESS_IMAGE_BUFFER_SIZE)
+        size = ctypes.wintypes.DWORD(len(buffer))
+        if not kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
+            return ""
+        return buffer.value
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 def get_exe_by_hwnd(hwnd):
+    """Return ``(name, full_path, cmdline)`` for the window's process.
+
+    Only the image path is queried (QUERY_LIMITED, no PEB read). ``cmdline`` is
+    kept in the tuple for API compatibility and is always empty; callers that
+    explicitly need it (multi-instance player id matching) must call
+    :func:`get_cmdline_by_hwnd` themselves.
+    """
     try:
         if not win32gui.IsWindow(hwnd):
             return "", "", ""
         _, pid = win32process.GetWindowThreadProcessId(hwnd)
         if pid <= 0:
             return "", "", ""
-
-        try:
-            process = psutil.Process(pid)
-        except psutil.NoSuchProcess:
+        exe = _query_full_process_image_name(pid)
+        if not exe:
             return "", "", ""
-
-        try:
-            name = process.name()
-        except (psutil.AccessDenied, psutil.NoSuchProcess) as e:
-            name = ""
-            logger.error("get_exe_by_hwnd process.name() error", e)
-
-        try:
-            exe = process.exe()
-        except (psutil.AccessDenied, psutil.NoSuchProcess) as e:
-            exe = ""
-            logger.error("get_exe_by_hwnd process.exe() error", e)
-
-        try:
-            cmdline = process.cmdline()
-        except (psutil.AccessDenied, psutil.NoSuchProcess) as e:
-            cmdline = ""
-            logger.error("get_exe_by_hwnd process.cmdline() error", e)
-
-        return name, exe, cmdline
+        return os.path.basename(exe), exe, ""
     except Exception as e:
         logger.error('get_exe_by_hwnd error', e)
         return "", "", ""
+
+
+def get_cmdline_by_hwnd(hwnd):
+    """Read a process command line for explicit multi-instance matching only.
+
+    Not used by window polling: psutil prefers the PEB path (PROCESS_VM_READ) on
+    modern Windows. Only call this when a caller actually passed ``player_id``.
+    """
+    try:
+        if not win32gui.IsWindow(hwnd):
+            return ""
+        _, pid = win32process.GetWindowThreadProcessId(hwnd)
+        if pid <= 0:
+            return ""
+        return psutil.Process(pid).cmdline()
+    except (psutil.AccessDenied, psutil.NoSuchProcess) as e:
+        logger.error("get_cmdline_by_hwnd error", e)
+        return ""
+    except Exception as e:
+        logger.error("get_cmdline_by_hwnd error", e)
+        return ""
 
 
 def get_window_bounds(hwnd):
@@ -402,15 +444,17 @@ def find_hwnd(title, exe_names, frame_width, frame_height, player_id=-1, class_n
             elif not re.search(title, text):
                 return True
 
-        name, full_path, cmdline = get_exe_by_hwnd(hwnd)
+        name, full_path, _ = get_exe_by_hwnd(hwnd)
 
         if exe_names:
             if not name or not any((compare_path_safe(name, exe_name) or compare_path_safe(exe_name, full_path)) for exe_name in exe_names):
                 return True
 
-        if player_id != -1 and player_id != get_player_id_from_cmdline(cmdline):
-            logger.warning(f'player id check failed,cmdline {cmdline} {get_player_id_from_cmdline(cmdline)} != {player_id}')
-            return True
+        if player_id != -1:
+            cmdline = get_cmdline_by_hwnd(hwnd)
+            if player_id != get_player_id_from_cmdline(cmdline):
+                logger.warning(f'player id check failed,cmdline {cmdline} {get_player_id_from_cmdline(cmdline)} != {player_id}')
+                return True
 
         x, y, _, _, width, height, m_scaling = get_window_bounds(hwnd)
         if width <= 10 or height <= 10:

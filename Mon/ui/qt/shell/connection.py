@@ -260,7 +260,7 @@ class ConnectionPopover(Popover):
     def _refresh_devices(self) -> None:
         from Mon import og
         self.refresh_button.setEnabled(False)
-        og.device_manager.refresh()
+        og.device_manager.refresh(force_adb=True)
 
     def _on_capture_picked(self, index: int) -> None:
         from Mon import og

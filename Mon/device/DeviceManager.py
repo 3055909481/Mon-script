@@ -70,6 +70,7 @@ class DeviceManager:
         self.capture_method = None
         self.global_config = global_config
         self._adb_lock = threading.Lock()
+        self._force_adb_scan = False
         if app_config.get('adb'):
             self.packages = app_config.get('adb').get('packages')
         else:
@@ -271,9 +272,32 @@ class DeviceManager:
         self.config['selected_exe'] = exe
         self.config['selected_hwnd'] = hwnd
 
-    def refresh(self):
+    def refresh(self, force_adb=False):
         logger.debug('calling refresh')
+        if force_adb:
+            self._force_adb_scan = True
         return self.handler.post(self.do_refresh, remove_existing=True, skip_if_running=True)
+
+    def _should_scan_adb(self, force=False):
+        """Whether this refresh may touch ADB/emulators.
+
+        PC-only installs keep an ``adb`` config section, so the previous behaviour
+        started the bundled adb.exe server and probed emulator ports on every
+        startup/hourly refresh even when the game is a plain Windows client.
+        Only scan ADB when it is actually in use (explicit refresh, adb capture or
+        an adb preferred device) or when the install has no Windows capture config.
+        """
+        if self.adb_capture_config is None:
+            return False
+        if force:
+            return True
+        if self.windows_capture_config is None:
+            return True
+        if self.config.get('capture') == 'adb':
+            return True
+        preferred = self.config.get('preferred') or ''
+        device = self.device_dict.get(preferred) if preferred else None
+        return bool(isinstance(device, dict) and device.get('device') == 'adb')
 
     @property
     def adb(self):
@@ -459,8 +483,11 @@ class DeviceManager:
 
     def do_refresh(self, current=False):
         try:
-            self.refresh_emulators(current)
-            self.refresh_phones(current)
+            force_adb = bool(getattr(self, '_force_adb_scan', False))
+            self._force_adb_scan = False
+            if self._should_scan_adb(force_adb):
+                self.refresh_emulators(current)
+                self.refresh_phones(current)
             self.update_pc_device()
             self.update_browser_device()
         except Exception as e:
