@@ -1,8 +1,8 @@
 """The Child Session page: run the game in a nested Windows session so automation
 never moves the user's own mouse or keyboard.
 
-The child session lives and dies with Mon-script: Start signs it in (or reuses one),
-Stop signs it out, and quitting Mon-script signs it out too (``DeviceManager.close``).
+The child session lives and dies with the framework: Start signs it in (or reuses one),
+Stop signs it out, and quitting the framework signs it out too (``DeviceManager.close``).
 Shown only when the app config has a ``child_session`` section.
 """
 
@@ -52,7 +52,7 @@ def _mute_in_background() -> bool:
 def _ensure_own_audio_muted(muted: bool) -> None:
     """Make this process's audio sessions match ``muted``.
 
-    The RDP control plays the child session's sound inside Mon-script, so muting this
+    The RDP control plays the child session's sound inside the framework, so muting this
     process mutes it. Windows can recreate the session and restores the mute it last
     saw for this executable, so the actual state is checked each time instead of
     remembering what was set."""
@@ -142,7 +142,7 @@ class ChildSessionTab(QWidget):
 
         root.addWidget(Label(_tr('Runs the game in a separate Windows session, so tasks never use your mouse and '
                                  'keyboard. Select the ChildSession capture to use it. The session stops when '
-                                 'Mon-script exits.'), 'secondary', self, word_wrap=True))
+                                 'the app exits.'), 'secondary', self, word_wrap=True))
         self.info_label = Label('', 'body', self, word_wrap=True)
         root.addWidget(self.info_label)
 
@@ -177,8 +177,8 @@ class ChildSessionTab(QWidget):
         self.auto_start_switch = Switch(bool(self.settings.get('auto_connect', True)), self)
         self.auto_start_switch.toggled.connect(lambda on: self._set_setting('auto_connect', on))
         self.settings_group.add_row(SettingRow(
-            _tr('Start with Mon-script'),
-            _tr('When the ChildSession capture is selected, start the child session with Mon-script.'),
+            _tr('Start with the app'),
+            _tr('When the ChildSession capture is selected, start the child session with the app.'),
             self.auto_start_switch))
         self.elevate_switch = Switch(bool(self.settings.get('elevate', True)), self)
         self.elevate_switch.toggled.connect(lambda on: self._set_setting('elevate', on))
@@ -203,7 +203,7 @@ class ChildSessionTab(QWidget):
         self.timer.timeout.connect(self.refresh)
         self.timer.start(REFRESH_MS)
         # Sound from the child session plays only while this page is in front and the
-        # window is shown; otherwise Mon-script's own audio session is muted.
+        # window is shown; otherwise the framework's own audio session is muted.
         app = QApplication.instance()
         if app is not None:
             app.aboutToQuit.connect(self._release_audio)
@@ -261,14 +261,14 @@ class ChildSessionTab(QWidget):
         _ensure_own_audio_muted(self.view.is_connected and not self._audible())
 
     def _release_audio(self):
-        """Leave Mon-script unmuted; Windows would otherwise remember the mute for this
+        """Leave the framework unmuted; Windows would otherwise remember the mute for this
         executable at its next start, and for other apps run by the same python.exe."""
         _ensure_own_audio_muted(False)
 
     # --- status ---------------------------------------------------------------
 
     def _maybe_auto_start(self):
-        """Once per run of Mon-script: start when the ChildSession capture is selected."""
+        """Once per run of the framework: start when the ChildSession capture is selected."""
         if self._disposed or self._auto_start_checked or self.view.is_connected or self._starting:
             return
         window = self.window()
@@ -541,7 +541,7 @@ class ChildSessionTab(QWidget):
         info = self._status.get('agent') or {}
         if info.get('exists') and not confirm(
                 self, _tr('Stop the child session?'),
-                _tr('Closes the game in the child session. It also stops when Mon-script exits.'),
+                _tr('Closes the game in the child session. It also stops when the app exits.'),
                 ok_text=_tr('Stop'), danger=True):
             return
         self._starting = False

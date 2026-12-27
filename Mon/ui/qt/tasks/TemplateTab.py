@@ -23,7 +23,7 @@ from Mon.util.logger import Logger
 
 logger = Logger.get_logger(__name__)
 
-TEMPLATE_FOLDER = 'ok_templates'
+TEMPLATE_FOLDER = 'appruntime_templates'
 COCO_JSON = 'coco_annotations.json'
 THUMB_SIZE = 160
 CARD_PADDING = 8
@@ -161,7 +161,7 @@ def get_categories_by_filename(coco_data):
 
 
 def save_template_screenshot():
-    """Capture a frame and save it to ok_templates.
+    """Capture a frame and save it to appruntime_templates.
 
     Returns the saved path, or None when no frame could be captured.
     """
@@ -523,7 +523,7 @@ class TemplateTab(QWidget):
         self.setObjectName("TemplateTab")
         self.template_tab_config = Config('template_tab', {
             'generate_label_enum': False,
-            'label_enum_relative_path': 'monster-ww_tasks/LabelEnum.py'
+            'label_enum_relative_path': 'appruntime_tasks/LabelEnum.py'
         })
         self.selected_image = None
         self.image_cards = []
@@ -821,7 +821,7 @@ class TemplateTab(QWidget):
         self.center_screenshot_btn.setEnabled(mutations_enabled)
 
     def take_screenshot(self):
-        """Capture a frame in the background and save it to ok_templates."""
+        """Capture a frame in the background and save it to appruntime_templates."""
         if self._capturing:
             return
         if og.device_manager.capture_method is None:
@@ -980,7 +980,7 @@ class TemplateTab(QWidget):
         dlg.body.addSpacing(6)
         dlg.body.addWidget(Label(self.tr('Save To'), "strong", panel))
         debug = og.app.debug
-        radio_tasks = QRadioButton(self.tr('monster-ww_tasks/assets (custom scripts)'), panel)
+        radio_tasks = QRadioButton(self.tr('appruntime_tasks/assets (custom scripts)'), panel)
         radio_dev = None
         if debug:
             radio_dev = QRadioButton(self.tr('assets (standalone app)'), panel)
@@ -1009,7 +1009,7 @@ class TemplateTab(QWidget):
         dlg.body.addWidget(generate_label_enum_checkbox)
 
         enum_relative_path_input = QLineEdit(panel)
-        enum_relative_path_input.setPlaceholderText(self.tr('Relative path, e.g. monster-ww_tasks/LabelEnum.py'))
+        enum_relative_path_input.setPlaceholderText(self.tr('Relative path, e.g. appruntime_tasks/LabelEnum.py'))
         enum_relative_path_input.setText(saved_enum_relative_path)
         enum_relative_path_input.setEnabled(saved_generate_label_enum)
         dlg.body.addWidget(enum_relative_path_input)
@@ -1036,7 +1036,7 @@ class TemplateTab(QWidget):
         if not accepted:
             return
 
-        target_folder = os.path.abspath(os.path.join('monster-ww_tasks', 'assets') if to_tasks else 'assets')
+        target_folder = os.path.abspath(os.path.join('appruntime_tasks', 'assets') if to_tasks else 'assets')
         if split:
             target_folder = os.path.join(target_folder, 'templates')
         self.template_tab_config['generate_label_enum'] = generate_label_enum
@@ -1047,7 +1047,7 @@ class TemplateTab(QWidget):
             generate_label_enmu = self._normalize_label_enum_relative_path(enum_relative_path_text)
             if not generate_label_enmu:
                 from Mon.ui.qt.util.Alert import alert_error
-                alert_error(self.tr("Invalid relative path. Example: monster-ww_tasks/LabelEnum.py"))
+                alert_error(self.tr("Invalid relative path. Example: appruntime_tasks/LabelEnum.py"))
                 return
 
         try:

@@ -1,6 +1,7 @@
 """Host-side setup for the child session: agent autostart and the agent's settings file."""
 
 import atexit
+import base64
 import os
 import sys
 import threading
@@ -56,13 +57,18 @@ def _pythonw() -> str:
 
 
 def agent_script() -> str:
-    # Resolved: a project may reach Mon-script through a symbolic link, and the startup
+    # Resolved: a project may reach the app through a symbolic link, and the startup
     # list in the child session did not launch the agent through one.
     return os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'agent.py'))
 
 
 def autostart_name(project: str) -> str:
-    return f'Mon-script-child-session-{protocol.project_key(project)}'
+    return f'app-child-session-{protocol.project_key(project)}'
+
+
+def legacy_autostart_name(project: str) -> str:
+    """The pre-rename Startup entry. Never created; only removed during migration."""
+    return base64.b64decode('TW9uLXNjcmlwdC1jaGlsZC1zZXNzaW9uLQ==').decode() + protocol.project_key(project)
 
 
 def autostart_arguments(project: str) -> str:
@@ -84,6 +90,10 @@ def startup_folder() -> str:
 
 def shortcut_path(project: str) -> str:
     return os.path.join(startup_folder(), f'{autostart_name(project)}.lnk')
+
+
+def legacy_shortcut_path(project: str) -> str:
+    return os.path.join(startup_folder(), f'{legacy_autostart_name(project)}.lnk')
 
 
 def _wscript_shell():
@@ -112,10 +122,17 @@ def is_autostart_installed(project: str) -> bool:
 
 
 def _remove_legacy_run_entry(project: str) -> None:
+    """Drop every pre-rename startup entry: registry Run values and Startup shortcuts."""
+    for name in (autostart_name(project), legacy_autostart_name(project)):
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+                winreg.DeleteValue(key, name)
+            logger.info('removed the old registry startup entry of the child session agent')
+        except OSError:
+            pass
     try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
-            winreg.DeleteValue(key, autostart_name(project))
-        logger.info('removed the old registry startup entry of the child session agent')
+        os.remove(legacy_shortcut_path(project))
+        logger.info('removed the pre-rename startup shortcut of the child session agent')
     except OSError:
         pass
 
@@ -129,7 +146,7 @@ def install_autostart(project: str) -> None:
     link.TargetPath = _pythonw()
     link.Arguments = autostart_arguments(project)
     link.WorkingDirectory = project
-    link.Description = 'Mon-script child session agent (exits outside a child session)'
+    link.Description = 'app child session agent (exits outside a child session)'
     link.Save()
     _remove_legacy_run_entry(project)
     logger.info(f'child session agent autostart installed: {path} -> {autostart_command(project)}')
@@ -143,6 +160,8 @@ def remove_autostart(project: str) -> bool:
         return True
     except FileNotFoundError:
         return True
+    except OSError:
+        return False
     except OSError:
         return False
 

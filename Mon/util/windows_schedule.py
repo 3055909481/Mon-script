@@ -63,7 +63,7 @@ class ScheduleTaskInfo:
     """计划任务信息数据类"""
 
     name: str  # 任务名称
-    path: str = ""  # 任务路径 (e.g., "\ok-ef\任务名")
+    path: str = ""  # 任务路径 (e.g., "\app\任务名")
     enabled: bool = False  # 是否启用
     status: str = "Unknown"  # 任务状态
     trigger_type: str = ""  # 触发类型 (Daily/Weekly/Monthly/Once/Custom)
@@ -316,8 +316,8 @@ class WindowsScheduleManager:
     def __init__(self, config: Config = None):
         """初始化管理器"""
         # 根路径基于当前工作目录的文件夹名称
-        self.config = config or Config("main", default={"gui_title": "Monster-ww"})
-        current_folder_name = self.config.get("gui_title", "Monster-ww")
+        self.config = config or Config("main", default={"gui_title": "app"})
+        current_folder_name = self.config.get("gui_title", "app")
         self.SCHEDULE_ROOT_PATH = f"\\{current_folder_name}"
 
         self.cache = WindowsScheduleCache(config=self.config)
@@ -478,8 +478,8 @@ class WindowsScheduleManager:
     def _get_ok_schedule_root_paths_via_com(self) -> List[str]:
         """只返回当前应用的计划任务文件夹。
 
-        Monster-ww fork：上游 ok-script 会把所有 ok-* 系列应用的任务都列出来，
-        导致旧版本（如 OK-WW）的残留任务显示在本应用里却删除不了（read_only）。
+        this app fork：上游会把所有同系列应用的任务都列出来，
+        导致旧版本的残留任务显示在本应用里却删除不了（read_only）。
         这里改为只扫描自己的目录，避免混淆。
         """
         return [self.SCHEDULE_ROOT_PATH]
@@ -806,7 +806,7 @@ class WindowsScheduleManager:
         return normalized_path == normalized_root or normalized_path.startswith(f"{normalized_root}\\")
 
     def _should_include_task_path(self, task_path: str) -> bool:
-        # Monster-ww fork：只纳入当前应用的任务，不再放行其他 ok-* 应用。
+        # this app fork：只纳入当前应用的任务，不再放行其他应用。
         return self._is_own_task_path(task_path)
 
     def _is_read_only_task(self, task_name: str) -> bool:
@@ -986,7 +986,7 @@ class WindowsScheduleManager:
             # 获取根文件夹
             root_folder = self.SCHEDULE_SERVICE.GetFolder("\\")
 
-            # 确保 ok-ef 文件夹存在
+            # 确保应用根文件夹存在
             try:
                 self.SCHEDULE_SERVICE.GetFolder(self.SCHEDULE_ROOT_PATH)
             except:
@@ -1236,7 +1236,7 @@ class WindowsScheduleManager:
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Date>2024-01-01T00:00:00</Date>
-    <Author>Monster-ww</Author>
+    <Author>app</Author>
     <Description>{description}</Description>
   </RegistrationInfo>
   <Triggers>

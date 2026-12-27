@@ -1,4 +1,4 @@
-"""Monster-ww's own PySide6 widget kit.
+"""The app's own PySide6 widget kit.
 
 Built only on the Qt modules Mon-pyside-minimal ships (QtCore, QtGui,
 QtWidgets, QtSvg). Call ``theme.install(root)`` on a top-level widget to style it and

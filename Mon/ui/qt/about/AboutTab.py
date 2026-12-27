@@ -123,7 +123,7 @@ class AboutTab(QWidget):
 
         self.update_card = None
         if is_pyappify_disabled():
-            logger.info("OK_DISABLE_PYAPPIFY=1; update controls are disabled.")
+            logger.info("APP_DISABLE_PYAPPIFY=1; update controls are disabled.")
         elif callable(getattr(pyappify_module, 'get_version_list', None)):
             self.update_card = UpdateCard(
                 config.get('version'), pyappify_module, exit_event=exit_event,
@@ -215,29 +215,14 @@ class AboutTab(QWidget):
 
     @staticmethod
     def _other_projects(config):
+        # Only the two entries this build actually derives from are listed: the
+        # upstream framework (attribution kept on purpose) and this fork. The
+        # sibling projects that used to be advertised here are unrelated to this
+        # build and only added identifying strings to the shipped package.
         projects = [
-            # Keep the upstream attribution required by LICENSE.txt clause 4,
-            # and list this fork separately.
-            {"name": "ok-script (upstream)", "url": "https://github.com/ok-oldking/ok-script", "website": "https://ok-script.com/"},
-            {"name": "Mon-script (this fork)", "url": "https://github.com/3055909481/Mon-script"},
-            {"name": AboutTab.tr_static("ok-script App Template"), "url": "https://github.com/ok-oldking/ok-script-app",
-             "website": "https://app.ok-script.com/"},
-            {"name": AboutTab.tr_static("Wuthering Waves"), "url": "https://github.com/ok-oldking/ok-wuthering-waves",
-             "website": "https://ok-ww.ok-script.com/"},
-            {"name": AboutTab.tr_static("Girls' Frontline 2"), "url": "https://github.com/ok-oldking/ok-gf2"},
-            {"name": AboutTab.tr_static("Star Resonance"), "url": "https://github.com/Sanheiii/ok-star-resonance",
-             "website": "https://ok-script.com/ok-star-resonance/"},
-            {"name": AboutTab.tr_static("Duet Night Abyss"), "url": "https://github.com/BnanZ0/ok-duet-night-abyss"},
-            {"name": AboutTab.tr_static("Chaos Zero Nightmare"), "url": "https://github.com/baoxin1100/ok-kes",
-             "website": "https://ok-script.com/ok-kes/"},
-            {"name": AboutTab.tr_static("Onmyoji"), "url": "https://github.com/YunLiuZ/ok-Onmyoji",
-             "website": "https://ok-script.com/ok-onmyoji/"},
-            {"name": AboutTab.tr_static("Arknights: Endfield"), "url": "https://github.com/AliceJump/ok-end-field",
-             "website": "https://ok-script.com/ok-end-field/"},
-            {"name": AboutTab.tr_static("Neverness to Everness"),
-             "url": "https://github.com/BnanZ0/ok-neverness-to-everness", "website": "https://ok-script.com/ok-nte/"},
-            {"name": AboutTab.tr_static("BrownDust II"), "url": "https://github.com/GodRaymond233/ok-bd2"},
-            {"name": AboutTab.tr_static("Azur Promilia"), "url": "https://github.com/longer-sausage/OK-AzurPromilia"},
+            {"name": AboutTab.tr_static("Upstream framework"),
+             "url": "https://github.com/ok-oldking/ok-script"},
+            {"name": AboutTab.tr_static("This build"), "url": "https://github.com/3055909481/Mon-script"},
         ]
 
         def normalize(url):

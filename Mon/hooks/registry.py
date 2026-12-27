@@ -1,4 +1,4 @@
-"""Thread-safe, idempotent hook registry for Mon-script extensions.
+"""Thread-safe, idempotent hook registry for the framework extensions.
 
 Downstream applications register callbacks during startup instead of
 monkey-patching framework classes.  Every hook point isolates errors from
@@ -32,7 +32,7 @@ class _NamedEntry:
 
 
 class HookRegistry:
-    """Central registry for isolated Mon-script extension points."""
+    """Central registry for isolated framework extension points."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()

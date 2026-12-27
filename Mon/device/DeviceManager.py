@@ -252,7 +252,7 @@ class DeviceManager:
     def end_child_session(self):
         """Sign out on exit the child session this app started.
 
-        Windows gives each user one child session, shared with other apps such as OK-Manager:
+        Windows gives each user one child session, shared with other apps:
         a session this app never started belongs to someone else and is left running.
         """
         if not self.child_session_config or getattr(self, '_child_session_ended', False):

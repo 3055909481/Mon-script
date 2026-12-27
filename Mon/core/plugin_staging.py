@@ -9,7 +9,7 @@ from pathlib import Path
 from Mon.core.events import communicate
 from Mon.core.plugins import write_plugin_source
 from Mon.core.script_packager import (
-    create_staging_directory, get_ok_import_folder, import_script, inspect_script_archive,
+    create_staging_directory, get_import_folder, import_script, inspect_script_archive,
     load_manifest, validate_plugin_manifest,
 )
 from Mon.util.logger import Logger
@@ -21,13 +21,13 @@ _PHASES = {'pending', 'applying', 'validating', 'rollback', 'failed', 'committed
 
 def _paths(namespace, import_base=None):
     validate_plugin_manifest({'file_name': namespace})
-    base = Path(import_base or get_ok_import_folder()).resolve()
+    base = Path(import_base or get_import_folder()).resolve()
     staging = base / STAGING_FOLDER
     operation = staging / namespace
     target = base / namespace
     for path in (staging, operation, target, operation / 'incoming', operation / 'previous'):
         if path.resolve() != path:
-            raise ValueError('Plugin paths must be directly inside monster-ww_import without links')
+            raise ValueError('Plugin paths must be directly inside appruntime_import without links')
     return base, operation, target
 
 
@@ -47,7 +47,7 @@ def _write_operation(folder, operation):
 
 
 def pending_plugin_changes(import_base=None):
-    base = Path(import_base or get_ok_import_folder()).resolve()
+    base = Path(import_base or get_import_folder()).resolve()
     staging = base / STAGING_FOLDER
     if not staging.exists():
         return {}
@@ -200,7 +200,7 @@ def apply_pending_plugin_changes(import_base=None):
     broken update or partially deleting an installed plugin.
     """
     changes = pending_plugin_changes(import_base)
-    root = Path(import_base or get_ok_import_folder()).resolve() / STAGING_FOLDER
+    root = Path(import_base or get_import_folder()).resolve() / STAGING_FOLDER
     if root.exists():
         for preparation in root.glob('.prepare-*'):
             if preparation.is_dir() and preparation.resolve() == preparation:

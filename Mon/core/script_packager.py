@@ -13,24 +13,24 @@ from Mon.util.logger import Logger
 logger = Logger.get_logger(__name__)
 
 MANIFEST_FILE = 'manifest.json'
-OK_TASKS_FOLDER = 'monster-ww_tasks'
-OK_IMPORT_FOLDER = 'monster-ww_import'
+TASKS_FOLDER = 'appruntime_tasks'
+IMPORT_FOLDER = 'appruntime_import'
 MAX_ARCHIVE_SIZE = 100 * 1024 * 1024
 MAX_ARCHIVE_MEMBERS = 10_000
 
 
-def get_ok_tasks_folder():
-    return os.path.join(os.getcwd(), OK_TASKS_FOLDER)
+def get_tasks_folder():
+    return os.path.join(os.getcwd(), TASKS_FOLDER)
 
 
-def get_ok_import_folder():
-    return os.path.join(os.getcwd(), OK_IMPORT_FOLDER)
+def get_import_folder():
+    return os.path.join(os.getcwd(), IMPORT_FOLDER)
 
 
 def load_manifest(folder=None):
-    """Load manifest.json from the given folder (default: monster-ww_tasks)."""
+    """Load manifest.json from the given folder (default: the custom-task folder)."""
     if folder is None:
-        folder = get_ok_tasks_folder()
+        folder = get_tasks_folder()
     manifest_path = os.path.join(folder, MANIFEST_FILE)
     if os.path.exists(manifest_path):
         try:
@@ -42,9 +42,9 @@ def load_manifest(folder=None):
 
 
 def save_manifest(manifest, folder=None):
-    """Save manifest.json to the given folder (default: monster-ww_tasks)."""
+    """Save manifest.json to the given folder (default: the custom-task folder)."""
     if folder is None:
-        folder = get_ok_tasks_folder()
+        folder = get_tasks_folder()
     os.makedirs(folder, exist_ok=True)
     manifest_path = os.path.join(folder, MANIFEST_FILE)
     try:
@@ -55,9 +55,9 @@ def save_manifest(manifest, folder=None):
 
 
 def get_task_files(folder=None):
-    """Get list of .py files in monster-ww_tasks folder."""
+    """Get list of .py files in the custom-task folder folder."""
     if folder is None:
-        folder = get_ok_tasks_folder()
+        folder = get_tasks_folder()
     if not os.path.exists(folder):
         return []
     return [f for f in os.listdir(folder) if f.endswith('.py')]
@@ -159,7 +159,7 @@ def inspect_script_archive(archive_path, max_size=MAX_ARCHIVE_SIZE):
 
 def export_script(selected_files, file_name, script_name, version, task_folder=None, output_folder=None):
     """
-    Export selected tasks and monster-ww_tasks contents as a .okscript file.
+    Export selected tasks and the custom-task folder contents as a .okscript file.
 
     Args:
         selected_files: list of .py filenames to include
@@ -170,9 +170,9 @@ def export_script(selected_files, file_name, script_name, version, task_folder=N
     Returns:
         (success: bool, message: str, output_path: str)
     """
-    task_folder = os.path.abspath(task_folder or get_ok_tasks_folder())
+    task_folder = os.path.abspath(task_folder or get_tasks_folder())
     if not os.path.exists(task_folder):
-        return False, "monster-ww_tasks folder does not exist", ""
+        return False, "appruntime_tasks folder does not exist", ""
 
     # Save manifest
     manifest = {
@@ -272,8 +272,8 @@ def import_script(okscript_path, import_base=None, max_size=MAX_ARCHIVE_SIZE, pr
             manifest_data, prefix = _archive_manifest(zf, members)
             file_name = manifest_data['file_name']
 
-            # Extract to monster-ww_import/<file_name>/
-            import_base = os.path.abspath(import_base or get_ok_import_folder())
+            # Extract to the import folder/<file_name>/
+            import_base = os.path.abspath(import_base or get_import_folder())
             os.makedirs(import_base, exist_ok=True)
             import_folder = os.path.join(import_base, file_name)
             staging_root = create_staging_directory(import_base, prefix='.okscript-')
@@ -316,7 +316,7 @@ def import_script(okscript_path, import_base=None, max_size=MAX_ARCHIVE_SIZE, pr
 
 def scan_import_folders():
     """
-    Scan monster-ww_import/ for all valid imported scripts.
+    Scan the import folder/ for all valid imported scripts.
 
     Returns:
         list of dict: [{
@@ -327,7 +327,7 @@ def scan_import_folders():
             'has_features': bool
         }]
     """
-    import_base = get_ok_import_folder()
+    import_base = get_import_folder()
     results = []
 
     if not os.path.exists(import_base):

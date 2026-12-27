@@ -3,7 +3,7 @@
 
 背景
 ----
-Mon-script 的 Windows 计划任务通过 `-t N`（1-based 索引）定位 onetime_tasks。
+本应用的 Windows 计划任务通过 `-t N`（1-based 索引）定位 onetime_tasks。
 当 config.py 中 onetime_tasks 顺序被重排后，已创建的计划任务仍指向旧索引。
 
 本工具复用 schedule_index_sync.sync_schedule_task_indexes()，
@@ -17,7 +17,7 @@ Mon-script 的 Windows 计划任务通过 `-t N`（1-based 索引）定位 oneti
 它会：
 1. 加载应用配置，实例化 onetime_tasks（读取每个任务的 name）；
 2. 读取 configs/schedule_tasks_cache.json；
-3. 只处理本应用（如 \\ok-ef\\）下的任务；
+3. 只处理本应用（如 \\app\\）下的任务；
 4. 定位每个 -t 目标对应的当前任务，把 `-t X`（数字索引 / 历史任务名 / 过期
    模块路径）统一迁移为稳定标识（模块路径.类名），并回填缓存元数据，
    同步更新缓存 / Windows 计划任务（COM）。

@@ -6,17 +6,17 @@ import sys
 import sysconfig
 
 import numpy as np
-from ok import _native
+from Mon import _native
 
 
-assert version("ok-script") == os.environ["OK_SCRIPT_BUILD_VERSION"]
+assert version("Mon-script") == os.environ["MON_SCRIPT_BUILD_VERSION"]
 root = Path(_native.__file__).resolve().parent
 assert root.is_relative_to(Path(sys.prefix).resolve()), root
 assert (root / "agent_resources/.agents/skills/setup-env/SKILL.md").is_file()
 if sys.platform == "win32":
     native = _native.native
     assert native is not None, "Native extension failed to import"
-    expected = root / "_bin" / ("ok_script_native" + sysconfig.get_config_var("EXT_SUFFIX"))
+    expected = root / "_bin" / ("app_native" + sysconfig.get_config_var("EXT_SUFFIX"))
     assert Path(native.__file__).samefile(expected)
     assert native.WGCSession and native.BitBltSession and native.DesktopDuplication
     pixels = np.zeros((8, 32, 3), dtype=np.uint8)

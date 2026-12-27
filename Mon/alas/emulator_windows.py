@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 # module/device/platform/emulator_base.py
 # module/device/platform/emulator_windows.py
-# Will be used in Alas Easy Install, they shouldn't import any Alas modules.
+# Will be used in the emulator layer Easy Install, they shouldn't import any the emulator layer modules.
 from Mon.alas.emulator_base import EmulatorBase, EmulatorInstanceBase, EmulatorManagerBase, \
     remove_duplicated_path
 from Mon.alas.utils import cached_property, iter_folder, iter_process

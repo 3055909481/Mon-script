@@ -474,7 +474,7 @@ def _relaunch_elevated(project_dir, log) -> bool:
 
 def _single_instance(project_dir):
     """A per-session mutex so only one agent of a project runs in a session."""
-    name = f'Local\\Mon-script-child-session-agent-{protocol.project_key(project_dir)}'
+    name = f'Local\\app-child-session-agent-{protocol.project_key(project_dir)}'
     import win32api
     import win32event
     import winerror

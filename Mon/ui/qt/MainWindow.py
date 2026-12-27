@@ -582,7 +582,7 @@ class MainWindow(KitWindow):
                     self.handler.post(lambda: communicate.copyright.emit(), delay=1)
                 elif startup_version_change:
                     logger.info('skip copyright dialog because startup version change is shown on about tab')
-            # Check for .okscript file in command line arguments
+            # Check for a .okscript file in command line arguments
             self._check_okscript_args()
         super().showEvent(event)
         if first_show:

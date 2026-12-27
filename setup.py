@@ -35,16 +35,16 @@ os.environ["PYTHONIOENCODING"] = "utf-8"
 # time to derive the next version, which needs network access and expects a
 # published "ok-script" distribution to exist. Pin the version matching the tag
 # instead; set MON_SCRIPT_BUILD_VERSION to override it.
-VERSION_NUM = os.environ.get('MON_SCRIPT_BUILD_VERSION') or '3.0.29.post17'
-print(f'building Monster-ww framework version {VERSION_NUM}')
+VERSION_NUM = os.environ.get('MON_SCRIPT_BUILD_VERSION') or '3.0.29.post18'
+print(f'building framework version {VERSION_NUM}')
 
 extensions = []
-if os.environ.get("OK_SCRIPT_BUILD_NATIVE") == "1":
+if os.environ.get("APP_BUILD_NATIVE") == "1":
     import runpy
     import sysconfig
 
     if sysconfig.get_platform() != "win-amd64":
-        raise RuntimeError("OK_SCRIPT_BUILD_NATIVE requires Windows x64")
+        raise RuntimeError("APP_BUILD_NATIVE requires Windows x64")
     native = runpy.run_path(str(Path(__file__).parent / "native" / "setup.py"))
     extensions.append(native["extension"](bundled=True))
 

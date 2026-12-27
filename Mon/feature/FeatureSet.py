@@ -143,8 +143,8 @@ class FeatureSet:
 
     def _feature_sources(self):
         yield self.coco_json, self.template_folder, None
-        yield os.path.join('monster-ww_tasks', 'assets', 'coco_annotations.json'), os.path.join('monster-ww_tasks', 'assets', 'templates'), None
-        import_dir = os.path.join(os.getcwd(), 'monster-ww_import')
+        yield os.path.join('appruntime_tasks', 'assets', 'coco_annotations.json'), os.path.join('appruntime_tasks', 'assets', 'templates'), None
+        import_dir = os.path.join(os.getcwd(), 'appruntime_import')
         if os.path.isdir(import_dir):
             for entry in sorted(os.listdir(import_dir)):
                 yield (os.path.join(import_dir, entry, 'assets', 'coco_annotations.json'),
@@ -815,7 +815,7 @@ def generate_templates(coco_json, target_folder=os.path.join('assets', 'template
             # Moving directly from TemporaryDirectory carries its private Windows
             # ACL into the export. Create a file in output so it inherits the
             # destination's permissions, then atomically replace the old crop.
-            fd, publish_path = tempfile.mkstemp(dir=output, prefix='.monster-ww-template-', suffix='.tmp')
+            fd, publish_path = tempfile.mkstemp(dir=output, prefix='.app-template-', suffix='.tmp')
             os.close(fd)
             try:
                 shutil.copyfile(os.path.join(stage, filename), publish_path)

@@ -47,44 +47,12 @@
             <translation>다운그레이드 성공 {from_version} -&gt; {to_version}</translation>
         </message>
         <message>
-            <source>ok-py Automation Tool</source>
-            <translation>ok-py 자동화 도구</translation>
+            <source>AppPy Automation Tool</source>
+            <translation>AppPy 자동화 도구</translation>
         </message>
         <message>
-            <source>Wuthering Waves</source>
-            <translation>명조: 워더링 웨이브</translation>
-        </message>
-        <message>
-            <source>Girls' Frontline 2</source>
-            <translation>소녀전선 2</translation>
-        </message>
-        <message>
-            <source>Star Resonance</source>
-            <translation>별의 공명</translation>
-        </message>
-        <message>
-            <source>Duet Night Abyss</source>
-            <translation>듀엣 나이트 어비스</translation>
-        </message>
-        <message>
-            <source>Chaos Zero Nightmare</source>
-            <translation>카오스 제로 나이트메어</translation>
-        </message>
-        <message>
-            <source>Onmyoji</source>
-            <translation>음양사</translation>
-        </message>
-        <message>
-            <source>Arknights: Endfield</source>
-            <translation>명일방주: 엔드필드</translation>
-        </message>
-        <message>
-            <source>Neverness to Everness</source>
-            <translation>이환</translation>
-        </message>
-        <message>
-            <source>Mon-script App Template</source>
-            <translation>Mon-script 앱 템플릿</translation>
+            <source>AppRuntime App Template</source>
+            <translation>AppRuntime 앱 템플릿</translation>
         </message>
         <message>
             <source>App update</source>
@@ -93,14 +61,6 @@
         <message>
             <source>Disclaimer</source>
             <translation>면책 조항</translation>
-        </message>
-        <message>
-            <source>BrownDust II</source>
-            <translation>브라운더스트2</translation>
-        </message>
-        <message>
-            <source>Azur Promilia</source>
-            <translation>아주르 프로밀리아</translation>
         </message>
     </context>
     <context>
@@ -380,8 +340,8 @@
             <translation>지우기</translation>
         </message>
         <message>
-            <source>Waiting for Mon-script.log</source>
-            <translation>Mon-script.log 대기 중</translation>
+            <source>Waiting for app-runtime.log</source>
+            <translation>AppRuntime.log 대기 중</translation>
         </message>
         <message>
             <source>records</source>
@@ -3399,8 +3359,8 @@ Critical: sound even in silent mode</source>
             <translation>저장 위치</translation>
         </message>
         <message>
-            <source>monster-ww_tasks/assets (custom scripts)</source>
-            <translation>monster-ww_tasks/assets (사용자 스크립트)</translation>
+            <source>appruntime_tasks/assets (custom scripts)</source>
+            <translation>appruntime_tasks/assets (사용자 스크립트)</translation>
         </message>
         <message>
             <source>assets (standalone app)</source>
@@ -3423,16 +3383,16 @@ Critical: sound even in silent mode</source>
             <translation>레이블 enum 파일 생성</translation>
         </message>
         <message>
-            <source>Relative path, e.g. monster-ww_tasks/LabelEnum.py</source>
-            <translation>상대 경로, 예: monster-ww_tasks/LabelEnum.py</translation>
+            <source>Relative path, e.g. appruntime_tasks/LabelEnum.py</source>
+            <translation>상대 경로, 예: appruntime_tasks/LabelEnum.py</translation>
         </message>
         <message>
             <source>Path is relative to the workspace root.</source>
             <translation>경로는 워크스페이스 루트를 기준으로 한 상대 경로입니다.</translation>
         </message>
         <message>
-            <source>Invalid relative path. Example: monster-ww_tasks/LabelEnum.py</source>
-            <translation>잘못된 상대 경로입니다. 예: monster-ww_tasks/LabelEnum.py</translation>
+            <source>Invalid relative path. Example: appruntime_tasks/LabelEnum.py</source>
+            <translation>잘못된 상대 경로입니다. 예: appruntime_tasks/LabelEnum.py</translation>
         </message>
         <message>
             <source>Generate function</source>
@@ -4189,16 +4149,16 @@ Critical: sound even in silent mode</source>
             <translation>설정</translation>
         </message>
         <message>
-            <source>Runs the game in a separate Windows session, so tasks never use your mouse and keyboard. Select the ChildSession capture to use it. The session stops when Mon-script exits.</source>
-            <translation>별도의 Windows 세션에서 게임을 실행하므로 작업이 내 마우스와 키보드를 사용하지 않습니다. ChildSession 캡처를 선택하면 사용됩니다. ok-script를 종료하면 세션도 종료됩니다.</translation>
+            <source>Runs the game in a separate Windows session, so tasks never use your mouse and keyboard. Select the ChildSession capture to use it. The session stops when the app exits.</source>
+            <translation>별도의 Windows 세션에서 게임을 실행하므로 작업이 내 마우스와 키보드를 사용하지 않습니다. ChildSession 캡처를 선택하면 사용됩니다. AppScript를 종료하면 세션도 종료됩니다.</translation>
         </message>
         <message>
-            <source>Start with Mon-script</source>
-            <translation>ok-script와 함께 시작</translation>
+            <source>Start with the app</source>
+            <translation>AppScript와 함께 시작</translation>
         </message>
         <message>
-            <source>When the ChildSession capture is selected, start the child session with Mon-script.</source>
-            <translation>ChildSession 캡처를 선택하면 Mon-script 시작 시 자식 세션을 시작합니다.</translation>
+            <source>When the ChildSession capture is selected, start the child session with the app.</source>
+            <translation>ChildSession 캡처를 선택하면 AppRuntime 시작 시 자식 세션을 시작합니다.</translation>
         </message>
         <message>
             <source>Stop</source>
@@ -4233,8 +4193,8 @@ Critical: sound even in silent mode</source>
             <translation>자식 세션을 중지할까요?</translation>
         </message>
         <message>
-            <source>Closes the game in the child session. It also stops when Mon-script exits.</source>
-            <translation>자식 세션의 게임을 닫습니다. ok-script를 종료할 때도 중지됩니다.</translation>
+            <source>Closes the game in the child session. It also stops when the app exits.</source>
+            <translation>자식 세션의 게임을 닫습니다. AppScript를 종료할 때도 중지됩니다.</translation>
         </message>
         <message>
             <source>Session {id}</source>

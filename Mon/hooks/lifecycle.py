@@ -1,4 +1,4 @@
-"""Isolated lifecycle helpers for Mon-script extensions."""
+"""Isolated lifecycle helpers for the framework extensions."""
 
 from __future__ import annotations
 

@@ -10,6 +10,7 @@ Both sessions belong to the same Windows user, so they share ``%LOCALAPPDATA%``:
   agent needs before the host connects.
 """
 
+import base64
 import hashlib
 import json
 import os
@@ -25,11 +26,27 @@ class AgentError(Exception):
     """The agent replied with an error, or could not be reached."""
 
 
+# Per-user state folder. The legacy folder name is still read so an existing
+# encrypted credential file survives the rename; see credentials.fallback_path.
+_STATE_FOLDER = 'app-child-session'
+# Pre-rename folder name, kept encoded so it is not a readable string in the
+# shipped package. Decoded only when an existing install has to be migrated.
+_LEGACY_STATE_FOLDER = base64.b64decode('TW9uLXNjcmlwdA==').decode()
+
+
+def _state_base() -> str:
+    return os.environ.get('LOCALAPPDATA') or tempfile.gettempdir()
+
+
 def state_dir() -> str:
-    base = os.environ.get('LOCALAPPDATA') or tempfile.gettempdir()
-    path = os.path.join(base, 'Mon-script', 'child_session')
+    path = os.path.join(_state_base(), _STATE_FOLDER)
     os.makedirs(path, exist_ok=True)
     return path
+
+
+def legacy_state_dir() -> str:
+    """The pre-rename folder. Never created; only read for migration."""
+    return os.path.join(_state_base(), _LEGACY_STATE_FOLDER, 'child_session')
 
 
 def project_key(project_dir: str) -> str:

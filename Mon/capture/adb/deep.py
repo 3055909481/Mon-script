@@ -292,7 +292,7 @@ def deep_iter_depth2(data):
 def deep_iter(data, min_depth=None, depth=3):
     """
     Iter key and value in nested dict
-    300us on alas.json depth=3 (530+ rows)
+    300us on the emulator layer.json depth=3 (530+ rows)
     Can only iter dict
 
     Args:
@@ -366,7 +366,7 @@ def deep_iter(data, min_depth=None, depth=3):
 def deep_values(data, min_depth=None, depth=3):
     """
     Iter value in nested dict
-    300us on alas.json depth=3 (530+ rows)
+    300us on the emulator layer.json depth=3 (530+ rows)
     Can only iter dict
 
     Args:

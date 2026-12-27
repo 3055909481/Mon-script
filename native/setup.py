@@ -6,7 +6,7 @@ def extension(*, bundled=False):
     """Share one extension definition between the local helper and release wheels."""
     prefix = "native/" if bundled else ""
     return Pybind11Extension(
-        "Mon._bin.ok_script_native" if bundled else "ok_script_native",
+        "Mon._bin.app_native" if bundled else "app_native",
         [prefix + name for name in ("wgc.cpp", "vision.cpp", "desktop.cpp")],
         depends=[prefix + name for name in ("pack.h", "recognition.h")],
         libraries=["windowsapp", "d3d11", "d3dcompiler", "dxgi", "gdi32", "user32"],

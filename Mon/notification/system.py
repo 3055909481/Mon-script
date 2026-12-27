@@ -79,10 +79,10 @@ def _delete_tray_icon(hwnd):
 class WindowsSystemNotifier:
     """Own a hidden Win32 window and notification-area icon."""
 
-    def __init__(self, app_name="Monster-ww", app_icon=None):
-        self.app_name = str(app_name or "Monster-ww")
+    def __init__(self, app_name="app", app_icon=None):
+        self.app_name = str(app_name or "app")
         self.app_icon = self._resolve_icon(app_icon)
-        self.app_id = "Monster-ww." + re.sub(r"[^A-Za-z0-9._-]+", ".", self.app_name).strip(".")
+        self.app_id = "app." + re.sub(r"[^A-Za-z0-9._-]+", ".", self.app_name).strip(".")
         self._ready = threading.Event()
         self._closed = False
         self._hwnd = 0
@@ -137,7 +137,7 @@ class WindowsSystemNotifier:
                 ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(self.app_id)
             except (AttributeError, OSError):
                 pass
-            class_name = f"Monster-ww.SystemNotifier.{id(self)}"
+            class_name = f"app.SystemNotifier.{id(self)}"
 
             def on_destroy(_hwnd, _message, _wparam, _lparam):
                 win32gui.PostQuitMessage(0)

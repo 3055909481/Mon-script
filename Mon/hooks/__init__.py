@@ -1,9 +1,9 @@
-"""Isolated downstream extension hooks for Mon-script.
+"""Isolated downstream extension hooks for the framework.
 
 All fork-specific extension mechanisms live in this package (``Mon.hooks``)
-so that upstream ``ok-script`` files only need minimal 1–3 line delegation
+so that upstream files only need minimal 1–3 line delegation
 points marked with ``# [Mon-ext]``.  This keeps upstream merges mechanical
-and conflict-free while giving downstream apps (such as Monster-ww) first-class
+and conflict-free while giving downstream apps (such as this app) first-class
 lifecycle, input-middleware, UI, and shutdown hooks without monkey-patching
 private framework internals.
 """

@@ -396,7 +396,7 @@ def _run_schtasks(args: list[str], timeout: float = 15.0) -> tuple[int, str]:
 
 def launch_via_system_task(session_id: int, project_dir: str, elevate: bool = True) -> tuple[bool, str]:
     """Run a one-shot SYSTEM scheduled task to launch the agent into ``session_id``."""
-    task_name = f'OkScript_ChildAgent_{uuid.uuid4().hex}'
+    task_name = f'AppChildAgent_{uuid.uuid4().hex}'
     xml_path = os.path.join(tempfile.gettempdir(), f'{task_name}.xml')
     pythonw = host._pythonw()
     no_elev = '' if elevate else ' --no-elevate'

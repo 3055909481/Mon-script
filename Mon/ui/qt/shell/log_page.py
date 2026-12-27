@@ -1,4 +1,4 @@
-"""The Log page: a live, filterable tail of ``logs/Monster-ww-runtime.log``.
+"""The Log page: a live, filterable tail of ``logs/app-runtime.log``.
 
 Lines live in a ``QPlainTextEdit``, which lays out only what is on screen,
 and a syntax highlighter colors them by level. Appends are incremental,
@@ -132,7 +132,7 @@ class LogPage(QWidget):
         super().__init__(parent)
         self.setObjectName("LogPage")
         self.config = Config("log_window", {"level": "ALL", "filter_text": ""})
-        self.log_file = Path(log_file or Path.cwd() / "logs" / "Monster-ww-runtime.log")
+        self.log_file = Path(log_file or Path.cwd() / "logs" / "app-runtime.log")
         self.buffer = LogBuffer(MAX_LINES)
         self._position = 0
         self._file_id = None
@@ -299,7 +299,7 @@ class LogPage(QWidget):
         if self._paused:
             return
         if not self.log_file.exists():
-            self.status_label.setText(_t("Waiting for Monster-ww-runtime.log"))
+            self.status_label.setText(_t("Waiting for app-runtime.log"))
             return
         text = self._read_new_text()
         if not text:

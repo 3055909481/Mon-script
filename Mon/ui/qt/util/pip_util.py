@@ -144,12 +144,12 @@ def is_required_by(package, package_to_parents, to_install):
             return True
 
 # if __name__ == '__main__':
-#     to_install = ['Mon-script', 'pycaw', 'rapidocr-openvino', 'psutil', 'WMI', 'typing-extensions', 'numpy',
+#     to_install = ['app', 'pycaw', 'rapidocr-openvino', 'psutil', 'WMI', 'typing-extensions', 'numpy',
 #                   'opencv-python', 'PySide6-Fluent-Widgets']
 #     installed = ['six', 'nvidia-cufft-cu12', 'nvidia-cuda-runtime-cu12', 'charset-normalizer', 'nvidia-cusparse-cu12',
 #                  'sniffio', 'rapidocr-openvino', 'gitdb', 'nvidia-cudnn-cu12', 'networkx', 'PySide6_Essentials',
 #                  'PyYAML', 'nvidia-nvjitlink-cu12', 'openvino', 'smmap', 'nvidia-cublas-cu12', 'packaging', 'pywin32',
-#                  'shapely', 'Mon-script', 'GitPython', 'WMI', 'opencv-python', 'shiboken6', 'urllib3', 'pillow',
+#                  'shapely', 'app', 'GitPython', 'WMI', 'opencv-python', 'shiboken6', 'urllib3', 'pillow',
 #                  'openvino-telemetry', 'comtypes', 'darkdetect', 'pycaw', 'opt-einsum', 'h11', 'nvidia-cusolver-cu12',
 #                  'PySide6-Fluent-Widgets', 'nvidia-curand-cu12', 'astor', 'PySideSix-Frameless-Window', 'httpx',
 #                  'pyclipper', 'protobuf', 'anyio', 'decorator', 'typing_extensions', 'numpy', 'idna', 'certifi',

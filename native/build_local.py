@@ -15,10 +15,10 @@ def main():
                         help="Use the current environment's setuptools and pybind11")
     args = parser.parse_args()
     if sys.platform != "win32" or sys.implementation.name != "cpython":
-        parser.error("Use the Windows CPython interpreter that will run ok-script")
+        parser.error("Use the Windows CPython interpreter that will run the framework")
 
     source = Path(__file__).resolve().parent
-    target = source.parent / "Mon" / "_bin" / ("ok_script_native" + sysconfig.get_config_var("EXT_SUFFIX"))
+    target = source.parent / "Mon" / "_bin" / ("app_native" + sysconfig.get_config_var("EXT_SUFFIX"))
     work = source / "build"
     work.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=work) as tmp:
@@ -26,7 +26,7 @@ def main():
         if args.no_build_isolation:
             cmd.append("--no-build-isolation")
         subprocess.run([*cmd, str(source)], check=True)
-        wheel, = Path(tmp).glob("ok_script_native-*.whl")
+        wheel, = Path(tmp).glob("app_native-*.whl")
         with ZipFile(wheel) as archive:
             candidate = Path(archive.extract(target.name, tmp))
 
@@ -34,9 +34,9 @@ def main():
         # replacement. Verify the staged file even if a wheel is installed.
         subprocess.run([sys.executable, "-I", "-c", (
             "import pathlib, sys; sys.path.insert(0, sys.argv[1]); "
-            "import ok_script_native as m; "
+            "import app_native as m; "
             "assert pathlib.Path(m.__file__).samefile(sys.argv[2]); "
-            "from ok_script_native import WGCSession, BitBltSession, DesktopDuplication, count_color, filter_matches"
+            "from app_native import WGCSession, BitBltSession, DesktopDuplication, count_color, filter_matches"
         ), tmp, str(candidate)], check=True)
         target.parent.mkdir(exist_ok=True)
         if target.exists() and filecmp.cmp(candidate, target, shallow=False):

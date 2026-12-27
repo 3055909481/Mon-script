@@ -835,7 +835,7 @@ class OK:
         config_logger_fn(self.config)
         from Mon.core.plugin_staging import apply_pending_plugin_changes
         self.plugin_change_results = apply_pending_plugin_changes()
-        logger.info(f"Monster-ww init {config.get('version')}, {sys.argv}, pid={os.getpid()} config: {summarize_config(config)}")
+        logger.info(f"app init {config.get('version')}, {sys.argv}, pid={os.getpid()} config: {summarize_config(config)}")
         if self.debug:
             logger.debug(f"full config: {_mask_sensitive_config(config)}")
             logger.debug(f"environment contains {len(os.environ)} entries")

@@ -9,7 +9,7 @@ import sys
 import threading
 
 
-_NAME = "ok_script_native"
+_NAME = "app_native"
 _BIN = Path(__file__).resolve().parent / "_bin"
 _LOCK = threading.Lock()
 
@@ -42,7 +42,7 @@ def load_native():
 
 
 try:
-    native = None if os.environ.get("OK_NATIVE_DISABLE") == "1" else load_native()
+    native = None if os.environ.get("APP_NATIVE_DISABLE") == "1" else load_native()
 except (ImportError, OSError):
     native = None
 

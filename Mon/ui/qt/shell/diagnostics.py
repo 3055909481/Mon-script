@@ -88,7 +88,7 @@ def export_logs() -> None:
         logger.info('export_logs already running')
         return
     try:
-        app_name = sanitize_filename(str(og.config.get('gui_title') or 'ok-script'))
+        app_name = sanitize_filename(str(og.config.get('gui_title') or 'app'))
         stamp = time.strftime('%Y%m%d-%H%M%S')
         zip_path = Path(get_downloads_folder()) / f"{app_name}-log-{stamp}.zip"
         log_folders, image_folders = _export_sources()

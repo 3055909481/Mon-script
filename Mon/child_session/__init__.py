@@ -2,7 +2,7 @@
 
 The game, capture and input run in the child session, so automation does not move
 the user's own mouse or keyboard. A small agent process (``agent.py``) runs inside the
-child session; the host Mon-script talks to it over localhost TCP.
+child session; the host app talks to it over localhost TCP.
 
 See ``docs/maintainers/child-session-plan.md``.
 """

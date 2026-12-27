@@ -285,7 +285,7 @@ def _try_create_instance_lock(name):
             return None
         return mutex
     import fcntl
-    fd = os.open(os.path.join(tempfile.gettempdir(), f'ok-script-{name}.lock'), os.O_RDWR | os.O_CREAT, 0o600)
+    fd = os.open(os.path.join(tempfile.gettempdir(), f'app-lock-{name}.lock'), os.O_RDWR | os.O_CREAT, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
@@ -341,7 +341,7 @@ def check_mutex(wait_time=5, kill_wait_time=3, gui=False):
     path = os.getcwd()
     # Try to create a named mutex
     mutex_name = hashlib.md5(path.encode()).hexdigest()
-    owner_file = os.path.join(tempfile.gettempdir(), f'Monster-ww-{mutex_name}.pid')
+    owner_file = os.path.join(tempfile.gettempdir(), f'app-instance-{mutex_name}.pid')
     mutex = _try_create_instance_lock(mutex_name)
     logger.info(f'_CreateMutex {mutex_name}')
     # Check if the mutex already exists

@@ -28,7 +28,7 @@ def list_skills():
             'id': path.parent.name,
             'name': metadata.get('name', path.parent.name),
             'description': metadata.get('description', ''),
-            'uri': f'mon-script://skills/{path.parent.name}',
+            'uri': f'app://skills/{path.parent.name}',
             'path': str(path),
         })
     return skills

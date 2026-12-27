@@ -47,44 +47,12 @@
             <translation>Downgrade success {from_version} -&gt; {to_version}</translation>
         </message>
         <message>
-            <source>ok-py Automation Tool</source>
-            <translation>ok-py Automation Tool</translation>
+            <source>AppPy Automation Tool</source>
+            <translation>AppPy Automation Tool</translation>
         </message>
         <message>
-            <source>Wuthering Waves</source>
-            <translation>Wuthering Waves</translation>
-        </message>
-        <message>
-            <source>Girls' Frontline 2</source>
-            <translation>Girls' Frontline 2</translation>
-        </message>
-        <message>
-            <source>Star Resonance</source>
-            <translation>Star Resonance</translation>
-        </message>
-        <message>
-            <source>Duet Night Abyss</source>
-            <translation>Duet Night Abyss</translation>
-        </message>
-        <message>
-            <source>Chaos Zero Nightmare</source>
-            <translation>Chaos Zero Nightmare</translation>
-        </message>
-        <message>
-            <source>Onmyoji</source>
-            <translation>Onmyoji</translation>
-        </message>
-        <message>
-            <source>Arknights: Endfield</source>
-            <translation>Arknights: Endfield</translation>
-        </message>
-        <message>
-            <source>Neverness to Everness</source>
-            <translation>Neverness to Everness</translation>
-        </message>
-        <message>
-            <source>Mon-script App Template</source>
-            <translation>Mon-script App Template</translation>
+            <source>AppRuntime App Template</source>
+            <translation>AppRuntime App Template</translation>
         </message>
         <message>
             <source>App update</source>
@@ -93,14 +61,6 @@
         <message>
             <source>Disclaimer</source>
             <translation>Disclaimer</translation>
-        </message>
-        <message>
-            <source>BrownDust II</source>
-            <translation>BrownDust II</translation>
-        </message>
-        <message>
-            <source>Azur Promilia</source>
-            <translation>Azur Promilia</translation>
         </message>
     </context>
     <context>
@@ -371,8 +331,8 @@
             <translation>Clear</translation>
         </message>
         <message>
-            <source>Waiting for Mon-script.log</source>
-            <translation>Waiting for Mon-script.log</translation>
+            <source>Waiting for app-runtime.log</source>
+            <translation>Waiting for AppRuntime.log</translation>
         </message>
         <message>
             <source>records</source>
@@ -3400,8 +3360,8 @@ Critical: sound even in silent mode</translation>
             <translation>Save To</translation>
         </message>
         <message>
-            <source>monster-ww_tasks/assets (custom scripts)</source>
-            <translation>monster-ww_tasks/assets (custom scripts)</translation>
+            <source>appruntime_tasks/assets (custom scripts)</source>
+            <translation>appruntime_tasks/assets (custom scripts)</translation>
         </message>
         <message>
             <source>assets (standalone app)</source>
@@ -3424,16 +3384,16 @@ Critical: sound even in silent mode</translation>
             <translation>Generate label enum file</translation>
         </message>
         <message>
-            <source>Relative path, e.g. monster-ww_tasks/LabelEnum.py</source>
-            <translation>Relative path, e.g. monster-ww_tasks/LabelEnum.py</translation>
+            <source>Relative path, e.g. appruntime_tasks/LabelEnum.py</source>
+            <translation>Relative path, e.g. appruntime_tasks/LabelEnum.py</translation>
         </message>
         <message>
             <source>Path is relative to the workspace root.</source>
             <translation>Path is relative to the workspace root.</translation>
         </message>
         <message>
-            <source>Invalid relative path. Example: monster-ww_tasks/LabelEnum.py</source>
-            <translation>Invalid relative path. Example: monster-ww_tasks/LabelEnum.py</translation>
+            <source>Invalid relative path. Example: appruntime_tasks/LabelEnum.py</source>
+            <translation>Invalid relative path. Example: appruntime_tasks/LabelEnum.py</translation>
         </message>
         <message>
             <source>Generate function</source>
@@ -4190,16 +4150,16 @@ Critical: sound even in silent mode</translation>
             <translation>Settings</translation>
         </message>
         <message>
-            <source>Runs the game in a separate Windows session, so tasks never use your mouse and keyboard. Select the ChildSession capture to use it. The session stops when Mon-script exits.</source>
-            <translation>Runs the game in a separate Windows session, so tasks never use your mouse and keyboard. Select the ChildSession capture to use it. The session stops when Mon-script exits.</translation>
+            <source>Runs the game in a separate Windows session, so tasks never use your mouse and keyboard. Select the ChildSession capture to use it. The session stops when the app exits.</source>
+            <translation>Runs the game in a separate Windows session, so tasks never use your mouse and keyboard. Select the ChildSession capture to use it. The session stops when the app exits.</translation>
         </message>
         <message>
-            <source>Start with Mon-script</source>
-            <translation>Start with Mon-script</translation>
+            <source>Start with the app</source>
+            <translation>Start with AppRuntime</translation>
         </message>
         <message>
-            <source>When the ChildSession capture is selected, start the child session with Mon-script.</source>
-            <translation>When the ChildSession capture is selected, start the child session with Mon-script.</translation>
+            <source>When the ChildSession capture is selected, start the child session with the app.</source>
+            <translation>When the ChildSession capture is selected, start the child session with the app.</translation>
         </message>
         <message>
             <source>Stop</source>
@@ -4234,8 +4194,8 @@ Critical: sound even in silent mode</translation>
             <translation>Stop the child session?</translation>
         </message>
         <message>
-            <source>Closes the game in the child session. It also stops when Mon-script exits.</source>
-            <translation>Closes the game in the child session. It also stops when Mon-script exits.</translation>
+            <source>Closes the game in the child session. It also stops when the app exits.</source>
+            <translation>Closes the game in the child session. It also stops when the app exits.</translation>
         </message>
         <message>
             <source>Session {id}</source>

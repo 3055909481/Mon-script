@@ -65,7 +65,7 @@ def _resolve_mcp_token(config) -> str:
         value = config.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip()
-    env_token = os.environ.get('OK_SCRIPT_MCP_TOKEN')
+    env_token = os.environ.get('APP_MCP_TOKEN')
     if isinstance(env_token, str) and env_token.strip():
         return env_token.strip()
     return secrets.token_urlsafe(32)
@@ -163,19 +163,19 @@ def create_mcp_app(runner, token, port, request_exit=None, host='127.0.0.1'):
         from mcp.server import MCPServer
         from mcp.server.transport_security import TransportSecuritySettings
     except ImportError as error:
-        raise RuntimeError("The required MCP dependency is missing or incompatible. Reinstall this project's pinned Monster-ww dependencies.") from error
+        raise RuntimeError("The required MCP dependency is missing or incompatible. Reinstall this project's pinned app dependencies.") from error
 
-    mcp = MCPServer('Monster-ww', instructions=(
-        'Call list_skills to discover packaged Monster-ww instructions, then get_skill '
+    mcp = MCPServer('app', instructions=(
+        'Call list_skills to discover packaged app instructions, then get_skill '
         'with the relevant skill ID before working. Skills are also MCP resources. '
         'These skills are for the consuming application: its tasks, config, assets, '
-        'environment and tests, not for developing or publishing the Monster-ww library. '
+        'environment and tests, not for developing or publishing the app library. '
         'Before creating or changing named image features, read get_skill("generate-templates"). '
-        'Keep full screenshots and coco_annotations.json in ok_templates, author with '
+        'Keep full screenshots and coco_annotations.json in appruntime_templates, author with '
         'CocoTemplateStore, and call generate_templates to export split features into '
-        'assets/templates (monster-ww_tasks/assets/templates for custom scripts). Use find_feature '
+        'assets/templates (appruntime_tasks/assets/templates for custom scripts). Use find_feature '
         'or find_one with original feature names; do not substitute hand-cropped runtime '
-        'PNGs or a custom cv2.matchTemplate loader. Full ok_templates screenshots can also '
+        'PNGs or a custom cv2.matchTemplate loader. Full appruntime_templates screenshots can also '
         'be used directly as regression-test fixtures with TaskTestCase.set_image or '
         'FeatureSet; read get_skill("write-test") for testing. '
         'For existing tasks, prefer list_tasks, edit the returned source files in place, '
@@ -266,7 +266,7 @@ def create_mcp_app(runner, token, port, request_exit=None, host='127.0.0.1'):
 
     @mcp.tool()
     async def exit_process(reason: str) -> dict[str, Any]:
-        """Exit this Monster-ww runtime when state cannot be reset or a restart is needed.
+        """Exit this app runtime when state cannot be reset or a restart is needed.
 
         Requires a nonempty diagnostic reason. Returns the current process PID
         and schedules shutdown, including forced termination if cleanup hangs.
@@ -393,7 +393,7 @@ class LocalMcpServer:
             app = create_mcp_app(self.runner, self.token, self.port, self.exit_process, host=self.host)
             import uvicorn
             # uvicorn's default log_config goes through dictConfig, which closes every
-            # existing handler in the process, including the Monster-ww.log file handler.
+            # existing handler in the process, including the app log file handler.
             self._server = uvicorn.Server(uvicorn.Config(
                 app, host=self.host, port=self.port, log_level='warning', access_log=False,
                 log_config=None, timeout_graceful_shutdown=5))

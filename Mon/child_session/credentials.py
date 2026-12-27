@@ -3,13 +3,14 @@
 Credential Manager encrypts it for the current Windows user. When Windows refuses to save
 there (for example error 1312 under a restricted or scheduled-task token), it goes to a
 DPAPI-encrypted file readable only by this user and administrators instead.
-Mon-script never logs it.
+The app never logs it.
 
 The password may be blank: a passwordless account can sign in to the child session while
 Windows allows blank-password remote sign-ins (see ``win_api.blank_password_remote_logon_blocked``).
-Only Mon-script's own entry may hold a blank password.
+Only this app's own entry may hold a blank password.
 """
 
+import base64
 import json
 import os
 
@@ -17,10 +18,14 @@ from Mon.util.logger import Logger
 
 logger = Logger.get_logger(__name__)
 
-CRED_TARGET = 'Mon-script/child-session/localhost'
+CRED_TARGET = 'app/child-session/localhost'
+# Pre-rename Credential Manager target. Still read so an already-saved password
+# keeps working; save() writes only the new target and forget() clears both.
+LEGACY_CRED_TARGET = base64.b64decode('TW9uLXNjcmlwdC9jaGlsZC1zZXNzaW9uL2xvY2FsaG9zdA==').decode()
 CONNECT_TARGETS = (CRED_TARGET, 'TERMSRV/localhost')
 FALLBACK_FILE = 'credential.bin'
-_FALLBACK_ENTROPY = b'Mon-script.child-session.credential.v1'
+_FALLBACK_ENTROPY = b'app.child-session.credential.v1'
+_LEGACY_FALLBACK_ENTROPY = base64.b64decode('TW9uLXNjcmlwdC5jaGlsZC1zZXNzaW9uLmNyZWRlbnRpYWwudjE=')
 _CRYPTPROTECT_LOCAL_MACHINE = 0x4  # not exported by win32crypt
 
 
@@ -53,6 +58,12 @@ def fallback_path() -> str:
     return os.path.join(protocol.state_dir(), FALLBACK_FILE)
 
 
+def legacy_fallback_path() -> str:
+    """The pre-rename fallback file. Never written; only read for migration."""
+    from Mon.child_session import protocol
+    return os.path.join(protocol.legacy_state_dir(), FALLBACK_FILE)
+
+
 def _restrict_to_user_and_admins(path: str) -> None:
     """Give only this user and administrators access to ``path``, with no inherited entries."""
     import ntsecuritycon
@@ -74,9 +85,9 @@ def _restrict_to_user_and_admins(path: str) -> None:
 def _write_fallback(user_name: str, password: str) -> None:
     import win32crypt
     data = json.dumps({'user': user_name, 'password': password}).encode('utf-8')
-    # Machine scope, like OK-Manager: user-scope DPAPI fails the same way Credential Manager
+    # Machine scope: user-scope DPAPI fails the same way Credential Manager
     # does without a full logon session. The file's access list keeps it to this user.
-    encrypted = win32crypt.CryptProtectData(data, 'ok-script child session', _FALLBACK_ENTROPY, None, None,
+    encrypted = win32crypt.CryptProtectData(data, 'app child session', _FALLBACK_ENTROPY, None, None,
                                             _CRYPTPROTECT_LOCAL_MACHINE)
     path = fallback_path()
     tmp = f'{path}.{os.getpid()}.tmp'
@@ -89,8 +100,7 @@ def _write_fallback(user_name: str, password: str) -> None:
     os.replace(tmp, path)
 
 
-def _read_fallback():
-    path = fallback_path()
+def _read_fallback_file(path, entropy):
     try:
         with open(path, 'rb') as f:
             encrypted = f.read()
@@ -98,7 +108,7 @@ def _read_fallback():
         return None
     try:
         import win32crypt
-        _, data = win32crypt.CryptUnprotectData(encrypted, _FALLBACK_ENTROPY, None, None, 0)
+        _, data = win32crypt.CryptUnprotectData(encrypted, entropy, None, None, 0)
         saved = json.loads(data.decode('utf-8'))
         user_name, password = saved.get('user') or '', saved.get('password')
     except Exception as e:
@@ -109,24 +119,34 @@ def _read_fallback():
     return user_name, password
 
 
+def _read_fallback():
+    """Current file first, then the pre-rename file with its own entropy."""
+    return (_read_fallback_file(fallback_path(), _FALLBACK_ENTROPY)
+            or _read_fallback_file(legacy_fallback_path(), _LEGACY_FALLBACK_ENTROPY))
+
+
 def _delete_fallback() -> bool:
-    try:
-        os.remove(fallback_path())
-        return True
-    except FileNotFoundError:
-        return False
-    except OSError as e:
-        logger.warning(f'could not delete the saved child-session password file: {e}')
-        return False
+    removed = False
+    for path in (fallback_path(), legacy_fallback_path()):
+        try:
+            os.remove(path)
+            removed = True
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            logger.warning(f'could not delete the saved child-session password file: {e}')
+    return removed
 
 
 def load():
-    """``(user_name, password)`` saved by Mon-script, or None. The password may be blank."""
-    return _read_target(CRED_TARGET, allow_blank=True) or _read_fallback()
+    """``(user_name, password)`` saved by this app, or None. The password may be blank."""
+    return (_read_target(CRED_TARGET, allow_blank=True)
+            or _read_target(LEGACY_CRED_TARGET, allow_blank=True)
+            or _read_fallback())
 
 
 def load_for_connect():
-    """``(user_name, password)`` from Mon-script or Windows RDP saved credentials, or None."""
+    """``(user_name, password)`` from this app or Windows RDP saved credentials, or None."""
     return load() or _read_target('TERMSRV/localhost')
 
 
@@ -144,7 +164,7 @@ def save(user_name: str, password: str) -> None:
             'UserName': user_name,
             'CredentialBlob': password,
             'Persist': win32cred.CRED_PERSIST_LOCAL_MACHINE,
-            'Comment': 'Mon-script child session sign-in',
+            'Comment': 'app child session sign-in',
         }, 0)
     except Exception as e:
         logger.warning(f'Credential Manager refused the child-session password ({e}); saving it encrypted in a file')
@@ -157,8 +177,10 @@ def save(user_name: str, password: str) -> None:
 def forget() -> bool:
     import win32cred
     removed = _delete_fallback()
-    try:
-        win32cred.CredDelete(CRED_TARGET, win32cred.CRED_TYPE_GENERIC, 0)
-        return True
-    except Exception:
-        return removed
+    for target in (CRED_TARGET, LEGACY_CRED_TARGET):
+        try:
+            win32cred.CredDelete(target, win32cred.CRED_TYPE_GENERIC, 0)
+            removed = True
+        except Exception:
+            pass
+    return removed

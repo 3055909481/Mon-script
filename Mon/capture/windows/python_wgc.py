@@ -252,7 +252,7 @@ def _half_float_tables():
 
     Algorithm reference: BetterGI HdrToSdrShader at commit
     4118e28f3d0e071d49dadf56762441342680f321:
-    https://github.com/babalae/better-genshin-impact/blob/4118e28f3d0e071d49dadf56762441342680f321/Fischless.GameCapture/Graphics/Helpers/HdrToSdrShader.cs
+    https://github.com/babalae/better-the foreground input path-impact/blob/4118e28f3d0e071d49dadf56762441342680f321/Fischless.GameCapture/Graphics/Helpers/HdrToSdrShader.cs
     Uses quarter exposure and Chilliant's linear-to-sRGB approximation.
     This independent NumPy implementation tabulates the math once, avoiding
     full-frame floating-point temporaries and square roots on every capture.

@@ -47,44 +47,12 @@
             <translation>Reversión correcta {from_version} -&gt; {to_version}</translation>
         </message>
         <message>
-            <source>ok-py Automation Tool</source>
-            <translation>Herramienta de automatización ok-py</translation>
+            <source>AppPy Automation Tool</source>
+            <translation>Herramienta de automatización AppPy</translation>
         </message>
         <message>
-            <source>Wuthering Waves</source>
-            <translation>Wuthering Waves</translation>
-        </message>
-        <message>
-            <source>Girls' Frontline 2</source>
-            <translation>Girls' Frontline 2</translation>
-        </message>
-        <message>
-            <source>Star Resonance</source>
-            <translation>Star Resonance</translation>
-        </message>
-        <message>
-            <source>Duet Night Abyss</source>
-            <translation>Duet Night Abyss</translation>
-        </message>
-        <message>
-            <source>Chaos Zero Nightmare</source>
-            <translation>Chaos Zero Nightmare</translation>
-        </message>
-        <message>
-            <source>Onmyoji</source>
-            <translation>Onmyoji</translation>
-        </message>
-        <message>
-            <source>Arknights: Endfield</source>
-            <translation>Arknights: Endfield</translation>
-        </message>
-        <message>
-            <source>Neverness to Everness</source>
-            <translation>Neverness to Everness</translation>
-        </message>
-        <message>
-            <source>Mon-script App Template</source>
-            <translation>Plantilla de aplicación Mon-script</translation>
+            <source>AppRuntime App Template</source>
+            <translation>Plantilla de aplicación AppRuntime</translation>
         </message>
         <message>
             <source>App update</source>
@@ -93,14 +61,6 @@
         <message>
             <source>Disclaimer</source>
             <translation>Aviso legal</translation>
-        </message>
-        <message>
-            <source>BrownDust II</source>
-            <translation>BrownDust II</translation>
-        </message>
-        <message>
-            <source>Azur Promilia</source>
-            <translation>Azur Promilia</translation>
         </message>
     </context>
     <context>
@@ -380,8 +340,8 @@
             <translation>Limpiar</translation>
         </message>
         <message>
-            <source>Waiting for Mon-script.log</source>
-            <translation>Esperando Mon-script.log</translation>
+            <source>Waiting for app-runtime.log</source>
+            <translation>Esperando AppRuntime.log</translation>
         </message>
         <message>
             <source>records</source>
@@ -3398,8 +3358,8 @@ Crítica: sonar incluso en modo silencio</translation>
             <translation>Guardar en</translation>
         </message>
         <message>
-            <source>monster-ww_tasks/assets (custom scripts)</source>
-            <translation>monster-ww_tasks/assets (scripts personalizados)</translation>
+            <source>appruntime_tasks/assets (custom scripts)</source>
+            <translation>appruntime_tasks/assets (scripts personalizados)</translation>
         </message>
         <message>
             <source>assets (standalone app)</source>
@@ -3422,16 +3382,16 @@ Crítica: sonar incluso en modo silencio</translation>
             <translation>Generar archivo enum de etiquetas</translation>
         </message>
         <message>
-            <source>Relative path, e.g. monster-ww_tasks/LabelEnum.py</source>
-            <translation>Ruta relativa, p. ej. monster-ww_tasks/LabelEnum.py</translation>
+            <source>Relative path, e.g. appruntime_tasks/LabelEnum.py</source>
+            <translation>Ruta relativa, p. ej. appruntime_tasks/LabelEnum.py</translation>
         </message>
         <message>
             <source>Path is relative to the workspace root.</source>
             <translation>La ruta es relativa a la raíz del espacio de trabajo.</translation>
         </message>
         <message>
-            <source>Invalid relative path. Example: monster-ww_tasks/LabelEnum.py</source>
-            <translation>Ruta relativa no válida. Ejemplo: monster-ww_tasks/LabelEnum.py</translation>
+            <source>Invalid relative path. Example: appruntime_tasks/LabelEnum.py</source>
+            <translation>Ruta relativa no válida. Ejemplo: appruntime_tasks/LabelEnum.py</translation>
         </message>
         <message>
             <source>Generate function</source>
@@ -4188,16 +4148,16 @@ Crítica: sonar incluso en modo silencio</translation>
             <translation>Ajustes</translation>
         </message>
         <message>
-            <source>Runs the game in a separate Windows session, so tasks never use your mouse and keyboard. Select the ChildSession capture to use it. The session stops when Mon-script exits.</source>
-            <translation>Ejecuta el juego en una sesión de Windows aparte, así las tareas nunca usan tu ratón ni tu teclado. Elige la captura ChildSession para usarla. La sesión se detiene al salir de Mon-script.</translation>
+            <source>Runs the game in a separate Windows session, so tasks never use your mouse and keyboard. Select the ChildSession capture to use it. The session stops when the app exits.</source>
+            <translation>Ejecuta el juego en una sesión de Windows aparte, así las tareas nunca usan tu ratón ni tu teclado. Elige la captura ChildSession para usarla. La sesión se detiene al salir de AppRuntime.</translation>
         </message>
         <message>
-            <source>Start with Mon-script</source>
-            <translation>Iniciar con Mon-script</translation>
+            <source>Start with the app</source>
+            <translation>Iniciar con AppRuntime</translation>
         </message>
         <message>
-            <source>When the ChildSession capture is selected, start the child session with Mon-script.</source>
-            <translation>Con la captura ChildSession seleccionada, inicia la sesión secundaria al abrir Mon-script.</translation>
+            <source>When the ChildSession capture is selected, start the child session with the app.</source>
+            <translation>Con la captura ChildSession seleccionada, inicia la sesión secundaria al abrir AppRuntime.</translation>
         </message>
         <message>
             <source>Stop</source>
@@ -4232,8 +4192,8 @@ Crítica: sonar incluso en modo silencio</translation>
             <translation>¿Detener la sesión secundaria?</translation>
         </message>
         <message>
-            <source>Closes the game in the child session. It also stops when Mon-script exits.</source>
-            <translation>Cierra el juego de la sesión secundaria. También se detiene al salir de Mon-script.</translation>
+            <source>Closes the game in the child session. It also stops when the app exits.</source>
+            <translation>Cierra el juego de la sesión secundaria. También se detiene al salir de AppRuntime.</translation>
         </message>
         <message>
             <source>Session {id}</source>

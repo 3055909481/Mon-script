@@ -47,44 +47,12 @@
             <translation>降级成功 {from_version} -&gt; {to_version}</translation>
         </message>
         <message>
-            <source>ok-py Automation Tool</source>
-            <translation>ok-py按键精灵</translation>
+            <source>AppPy Automation Tool</source>
+            <translation>AppPy按键精灵</translation>
         </message>
         <message>
-            <source>Wuthering Waves</source>
-            <translation>鸣潮</translation>
-        </message>
-        <message>
-            <source>Girls' Frontline 2</source>
-            <translation>少前2</translation>
-        </message>
-        <message>
-            <source>Star Resonance</source>
-            <translation>星痕共鸣</translation>
-        </message>
-        <message>
-            <source>Duet Night Abyss</source>
-            <translation>二重螺旋</translation>
-        </message>
-        <message>
-            <source>Chaos Zero Nightmare</source>
-            <translation>卡厄思梦境</translation>
-        </message>
-        <message>
-            <source>Onmyoji</source>
-            <translation>阴阳师</translation>
-        </message>
-        <message>
-            <source>Arknights: Endfield</source>
-            <translation>明日方舟：终末地</translation>
-        </message>
-        <message>
-            <source>Neverness to Everness</source>
-            <translation>异环</translation>
-        </message>
-        <message>
-            <source>Mon-script App Template</source>
-            <translation>Mon-script 应用模板</translation>
+            <source>AppRuntime App Template</source>
+            <translation>AppRuntime 应用模板</translation>
         </message>
         <message>
             <source>App update</source>
@@ -93,14 +61,6 @@
         <message>
             <source>Disclaimer</source>
             <translation>免责声明</translation>
-        </message>
-        <message>
-            <source>BrownDust II</source>
-            <translation>棕色尘埃 2</translation>
-        </message>
-        <message>
-            <source>Azur Promilia</source>
-            <translation>蓝色星原：旅谣</translation>
         </message>
     </context>
     <context>
@@ -371,8 +331,8 @@
             <translation>清空</translation>
         </message>
         <message>
-            <source>Waiting for Mon-script.log</source>
-            <translation>等待 Mon-script.log</translation>
+            <source>Waiting for app-runtime.log</source>
+            <translation>等待 AppRuntime.log</translation>
         </message>
         <message>
             <source>records</source>
@@ -3396,8 +3356,8 @@ Critical: sound even in silent mode</source>
             <translation>保存到</translation>
         </message>
         <message>
-            <source>monster-ww_tasks/assets (custom scripts)</source>
-            <translation>monster-ww_tasks/assets (自定义脚本)</translation>
+            <source>appruntime_tasks/assets (custom scripts)</source>
+            <translation>appruntime_tasks/assets (自定义脚本)</translation>
         </message>
         <message>
             <source>assets (standalone app)</source>
@@ -3420,16 +3380,16 @@ Critical: sound even in silent mode</source>
             <translation>生成标签枚举文件</translation>
         </message>
         <message>
-            <source>Relative path, e.g. monster-ww_tasks/LabelEnum.py</source>
-            <translation>相对路径，例如：monster-ww_tasks/LabelEnum.py</translation>
+            <source>Relative path, e.g. appruntime_tasks/LabelEnum.py</source>
+            <translation>相对路径，例如：appruntime_tasks/LabelEnum.py</translation>
         </message>
         <message>
             <source>Path is relative to the workspace root.</source>
             <translation>路径相对于工作区根目录。</translation>
         </message>
         <message>
-            <source>Invalid relative path. Example: monster-ww_tasks/LabelEnum.py</source>
-            <translation>相对路径无效。示例：monster-ww_tasks/LabelEnum.py</translation>
+            <source>Invalid relative path. Example: appruntime_tasks/LabelEnum.py</source>
+            <translation>相对路径无效。示例：appruntime_tasks/LabelEnum.py</translation>
         </message>
         <message>
             <source>Generate function</source>
@@ -4186,16 +4146,16 @@ Critical: sound even in silent mode</source>
             <translation>设置</translation>
         </message>
         <message>
-            <source>Runs the game in a separate Windows session, so tasks never use your mouse and keyboard. Select the ChildSession capture to use it. The session stops when Mon-script exits.</source>
-            <translation>在独立的 Windows 会话中运行游戏，任务不会占用你的鼠标和键盘。选择 ChildSession 截图方式即可使用。Mon-script 退出时会话也会结束。</translation>
+            <source>Runs the game in a separate Windows session, so tasks never use your mouse and keyboard. Select the ChildSession capture to use it. The session stops when the app exits.</source>
+            <translation>在独立的 Windows 会话中运行游戏，任务不会占用你的鼠标和键盘。选择 ChildSession 截图方式即可使用。AppRuntime 退出时会话也会结束。</translation>
         </message>
         <message>
-            <source>Start with Mon-script</source>
-            <translation>随 Mon-script 启动</translation>
+            <source>Start with the app</source>
+            <translation>随 AppRuntime 启动</translation>
         </message>
         <message>
-            <source>When the ChildSession capture is selected, start the child session with Mon-script.</source>
-            <translation>选择 ChildSession 截图方式时，Mon-script 启动后自动启动子会话。</translation>
+            <source>When the ChildSession capture is selected, start the child session with the app.</source>
+            <translation>选择 ChildSession 截图方式时，AppRuntime 启动后自动启动子会话。</translation>
         </message>
         <message>
             <source>Stop</source>
@@ -4230,8 +4190,8 @@ Critical: sound even in silent mode</source>
             <translation>停止子会话？</translation>
         </message>
         <message>
-            <source>Closes the game in the child session. It also stops when Mon-script exits.</source>
-            <translation>会关闭子会话中的游戏。Mon-script 退出时子会话也会停止。</translation>
+            <source>Closes the game in the child session. It also stops when the app exits.</source>
+            <translation>会关闭子会话中的游戏。AppRuntime 退出时子会话也会停止。</translation>
         </message>
         <message>
             <source>Session {id}</source>

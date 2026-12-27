@@ -1,7 +1,7 @@
 """The child-session agent.
 
 Runs inside the child session (started from a shortcut in the user's Startup folder) and serves game
-launch, capture and input to the host Mon-script over localhost TCP:
+launch, capture and input to the host app over localhost TCP:
 
     pythonw.exe <Mon>/child_session/agent.py --project <project dir>
 
@@ -21,8 +21,8 @@ import traceback
 def _boot_log(message: str) -> None:
     """Log before anything else is imported, so a crash at sign-in is never silent."""
     try:
-        folder = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'Mon-script',
-                              'child_session')
+        folder = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'),
+                              'app-child-session')
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, 'agent-boot.log'), 'a', encoding='utf-8') as f:
             f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + f'pid={os.getpid()} ' + message + '\n')
@@ -49,7 +49,7 @@ def _bootstrap(project_dir: str) -> None:
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Mon-script child-session agent')
+    parser = argparse.ArgumentParser(description='app child-session agent')
     parser.add_argument('--project', required=True)
     parser.add_argument('--elevated', action='store_true', help='internal: this is the elevated relaunch')
     parser.add_argument('--any-session', action='store_true', help='testing: run outside a child session')

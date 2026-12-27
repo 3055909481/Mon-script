@@ -14,7 +14,7 @@ from Mon.core.plugins import (
 from Mon.core.plugin_staging import (
     cancel_pending_plugin_change, install_or_stage_plugin, pending_plugin_changes,
 )
-from Mon.core.script_packager import get_ok_import_folder, scan_import_folders
+from Mon.core.script_packager import get_import_folder, scan_import_folders
 from Mon.ui.qt.kit.buttons import Button
 from Mon.ui.qt.kit.cards import Card
 from Mon.ui.qt.kit.dialogs import Dialog, confirm
@@ -211,7 +211,7 @@ class PluginTab(QWidget):
         for namespace, change in self._pending.items():
             if namespace not in installed:
                 entries.append({'file_name': namespace, 'script_name': change.get('script_name', namespace),
-                                'folder': str(Path(get_ok_import_folder()) / namespace), 'version': ''})
+                                'folder': str(Path(get_import_folder()) / namespace), 'version': ''})
         self.restart_label.setVisible(any(
             change['phase'] != 'failed' for change in self._pending.values()))
         self._schedule_update_checks(entries)

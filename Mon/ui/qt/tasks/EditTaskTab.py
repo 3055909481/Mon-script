@@ -608,7 +608,7 @@ class EditTaskTab(QWidget):
             logger.error(f"Error switching tab: {e}")
 
     def open_guide(self):
-        QDesktopServices.openUrl(QUrl("https://github.com/ok-oldking/ok-py"))
+        QDesktopServices.openUrl(QUrl("https://github.com/3055909481/Mon-script"))
 
     def _set_recording(self, recording):
         self.run_button.setText(self.tr("Stop") if recording else self.tr("Run"))
@@ -836,7 +836,7 @@ class {class_name}({base_class}):
         super().__init__(*args, **kwargs)
         self.name = "{task_name}"
         self.description = "{task_desc}"
-        self.instructions = \"\"\"<a href="https://github.com/ok-oldking/ok-py">ok-py</a>\"\"\"
+        self.instructions = \"\"\"<a href="https://github.com/3055909481/Mon-script">guide</a>\"\"\"
 
     def run(self):
         pass

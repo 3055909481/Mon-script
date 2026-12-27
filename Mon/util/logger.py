@@ -253,7 +253,7 @@ class CommunicateHandler(logging.Handler):
                     pass
 
 
-def config_logger(config=None, name='Monster-ww-runtime'):
+def config_logger(config=None, name='app-runtime'):
     global _file_listener, _file_handler, _queue_handler, _log_file_path
 
     # Stop new records entering the old queue before draining and closing its
@@ -355,7 +355,7 @@ atexit.register(stop_logging)
 def _should_skip_file_logging(config):
     if config and config.get('disable_file_log'):
         return True
-    return os.environ.get("OK_DISABLE_FILE_LOG") == "1" or "pytest" in sys.modules
+    return os.environ.get("APP_DISABLE_FILE_LOG") == "1" or "pytest" in sys.modules
 
 
 def _get_stdout_handler():

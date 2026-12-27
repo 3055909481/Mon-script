@@ -1,4 +1,4 @@
-"""Start the Monster-ww GUI from this checkout with a demo config, for manual UI testing.
+"""Start the app GUI from this checkout with a demo config, for manual UI testing.
 
     .venv\\Scripts\\python.exe main.py
 
@@ -20,7 +20,7 @@ class DemoTask(BaseTask):
         self.support_schedule_task = True
         self.default_config.update({
             'Repeat': 3,
-            'Message': 'Hello from Monster-ww',
+            'Message': 'Hello from the app',
             'Verbose': False,
             'Mode': 'Fast',
         })
@@ -47,7 +47,7 @@ class DemoTrigger(TriggerTask):
 
 
 config = {
-    'gui_title': 'Monster-ww dev',
+    'gui_title': 'app dev',
     'version': 'dev',
     'debug': True,  # shows the Templates page and debug tools
     'gui': {'type': 'qt'},

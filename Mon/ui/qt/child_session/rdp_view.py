@@ -1,6 +1,6 @@
 """The child session's screen, embedded in a Qt widget.
 
-Mon-script ships a minimal PySide6 build without QtAxContainer, so the RDP ActiveX
+the framework ships a minimal PySide6 build without QtAxContainer, so the RDP ActiveX
 control is hosted in Windows' own ATL container (``AtlAxWin``, atl.dll) through
 comtypes and parented directly to the top-level window's native handle so Qt's
 alien widget hierarchy (and in-window overlays) stays non-native.

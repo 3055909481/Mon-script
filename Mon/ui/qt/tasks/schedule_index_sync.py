@@ -3,7 +3,7 @@
 
 背景
 ----
-Mon-script 的 Windows 计划任务通过 `-t N`（1-based 索引）定位 onetime_tasks。
+the framework 的 Windows 计划任务通过 `-t N`（1-based 索引）定位 onetime_tasks。
 当 config.py 中 onetime_tasks 顺序被重排（例如业务任务前置、测试任务后置）后，
 已创建的计划任务仍指向旧索引，导致计划任务执行到错误任务（如 -t 15 从
 「启动一次游戏」跑到 TestDemoGraphic）。
@@ -15,7 +15,7 @@ Mon-script 的 Windows 计划任务通过 `-t N`（1-based 索引）定位 oneti
 ``src.tasks.onetime.DailyTask``，对排序免疫）：
 
 1. 读取 schedule_tasks_cache.json；
-2. 只处理本应用（如 ``\\ok-ef\\``）下的任务，其它 ok-* 应用的只读任务不动；
+2. 只处理本应用（如 ``\\app\\``）下的任务，其它应用的只读任务不动；
 3. 解析缓存任务当前的 -t 目标（数字索引 / 历史任务名 / 模块路径.类名），
    以缓存任务名（创建时选择的任务名，不随排序变化）或已缓存的稳定标识为权威身份，
    在当前 ``onetime_tasks`` 中定位目标任务；
@@ -102,15 +102,15 @@ def _load_cache_data(cache_file: Path) -> Optional[dict]:
 
 
 def _schedule_root_path() -> str:
-    """返回本应用的 Windows 计划任务根路径（如 \\ok-ef），测试可 monkeypatch。"""
+    """返回本应用的 Windows 计划任务根路径（如 \\app），测试可 monkeypatch。"""
     try:
         from Mon import og
 
         config = getattr(og, "config", None) or {}
-        gui_title = config.get("gui_title", "Monster-ww")
+        gui_title = config.get("gui_title", "app")
         return f"\\{gui_title}"
     except Exception:
-        return "\\Monster-ww"
+        return "\\app"
 
 
 def _is_own_task_path(path: str, root_path: str) -> bool:
@@ -361,7 +361,7 @@ def _collect_corrections(
     for task_key, item in data.items():
         if not isinstance(item, dict):
             continue
-        # 只处理本应用（如 ok-ef）下的任务，其它 ok-* 应用只读任务不动
+        # 只处理本应用下的任务，其它应用只读任务不动
         if not _is_own_task_path(str(item.get("path") or task_key), root_path):
             continue
         old_target = _extract_task_target(item)
