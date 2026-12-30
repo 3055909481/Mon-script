@@ -78,6 +78,7 @@ class Dialog(QWidget):
         super().__init__(window)
         self._result = False
         self._loop = None
+        self._width = width
         self._min_width = min_width
         self._scroll_message = scroll_message
         # Key of the button that closed the dialog: "ok", "cancel" or an add_button key.
@@ -185,6 +186,12 @@ class Dialog(QWidget):
 
     def _fit(self) -> None:
         self.setGeometry(self.parentWidget().rect())
+        max_width = min(self._width, max(320, self.width() - 2 * DIALOG_MARGIN))
+        if self._min_width is None:
+            self.panel.setFixedWidth(max_width)
+        else:
+            self.panel.setMinimumWidth(min(self._min_width, max_width))
+            self.panel.setMaximumWidth(max_width)
         scroll = self._body_scroll
         # 没说明也没内容时中间区不占位, 和原来一样标题下面直接是按钮
         scroll.setVisible(not self._content_layout.isEmpty())

@@ -887,12 +887,17 @@ class TaskExecutor:
                     communicate.screenshot.emit(self._frame, name, True, None)
                 if not is_trigger_task and (task.exit_after_task or task.config.get('Exit After Task')):
                     logger.info('Task exited with error and Exit After Task is enabled, exiting Game and App!')
+                    self.task_exit_code = 1
                     try:
-                        self.device_manager.stop_hwnd()
+                        self.device_manager.request_close_captured_window()
                     except Exception:
-                        pass
+                        try:
+                            self.device_manager.stop_hwnd()
+                        except Exception:
+                            pass
                     self._finish_task(task, is_trigger_task)
                     communicate.quit.emit()
+                    break
             finally:
                 self._finish_task(task, is_trigger_task)
         self.destroy()
