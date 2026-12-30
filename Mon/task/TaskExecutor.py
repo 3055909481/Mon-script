@@ -909,6 +909,13 @@ class TaskExecutor:
         task.running = False
         self.current_task = None
         if not is_trigger_task:
+            try:
+                interaction = getattr(getattr(self, 'device_manager', None), 'interaction', None)
+                release_all = getattr(interaction, 'release_all', None)
+                if callable(release_all):
+                    release_all()
+            except Exception as exc:
+                logger.debug(f'interaction release_all failed: {exc}')
             self._set_cloud_automation(False)
             communicate.task.emit(task)
         # [Mon-ext] Notify task-finish hooks after task cleanup.
@@ -918,7 +925,12 @@ class TaskExecutor:
     def _set_cloud_automation(self, active):
         """Cloud game: temporarily disable 'real' pointer lock during one-time tasks."""
         try:
-            capture = getattr(getattr(self, 'device_manager', None), 'capture_method', None)
+            dm = getattr(self, 'device_manager', None)
+            dm_setter = getattr(dm, 'set_cloud_automation_active', None)
+            if callable(dm_setter):
+                dm_setter(active)
+                return
+            capture = getattr(dm, 'capture_method', None)
             setter = getattr(capture, 'set_automation_active', None)
             if callable(setter):
                 setter(active)

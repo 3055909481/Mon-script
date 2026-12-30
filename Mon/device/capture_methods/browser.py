@@ -115,6 +115,8 @@ _POINTER_LOCK_DEFAULT = 'fake'
 POINTER_LOCK_BRIDGE_JS = '''(initialMode) => {
   if (!window.__monPointerLockBridge) {
     const nativeReq = Element.prototype.requestPointerLock;
+    const hasHtmlOwn = !!(window.HTMLElement && Object.prototype.hasOwnProperty.call(HTMLElement.prototype, 'requestPointerLock'));
+    const nativeHtmlReq = hasHtmlOwn ? HTMLElement.prototype.requestPointerLock : null;
     const nativeExit = Document.prototype.exitPointerLock;
     const nativeDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'pointerLockElement');
     const deny = function () {
@@ -144,6 +146,13 @@ POINTER_LOCK_BRIDGE_JS = '''(initialMode) => {
           nativeLocked = !!(nativeDesc && nativeDesc.get && nativeDesc.get.call(document));
         } catch (e) {}
         Element.prototype.requestPointerLock = nativeReq;
+        if (window.HTMLElement) {
+          if (hasHtmlOwn) {
+            HTMLElement.prototype.requestPointerLock = nativeHtmlReq;
+          } else {
+            delete HTMLElement.prototype.requestPointerLock;
+          }
+        }
         Document.prototype.exitPointerLock = nativeExit;
         try {
           if (nativeDesc) {
@@ -166,7 +175,7 @@ POINTER_LOCK_BRIDGE_JS = '''(initialMode) => {
         } else if (target === 'off') {
           elFn = deny;
           Element.prototype.requestPointerLock = deny;
-          if (window.HTMLElement && HTMLElement.prototype.requestPointerLock) {
+          if (hasHtmlOwn && window.HTMLElement) {
             HTMLElement.prototype.requestPointerLock = deny;
           }
           Document.prototype.exitPointerLock = function () {};
@@ -280,7 +289,7 @@ class BrowserCaptureMethod(BaseCaptureMethod):
             return 'off'
         return mode
 
-    def set_automation_active(self, active: bool) -> bool:
+    def set_automation_active(self, active: bool, timeout: float = 3.0) -> bool:
         """Temporarily switch 'real' pointer lock to 'off' during one-time tasks."""
         active = bool(active)
         if active == getattr(self, '_automation_active', False):
@@ -295,14 +304,20 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         if page is None or page.is_closed() or not self.loop.is_running():
             return True
 
-        async def _switch():
-            await page.evaluate(f'({POINTER_LOCK_BRIDGE_JS})({target!r})')
-            return True
-
         try:
-            self.run_in_loop(_switch())
+            self.run_in_loop(self._sync_pointer_lock_mode_async(), timeout=timeout)
         except Exception as exc:
             logger.debug(f'pointer lock live switch failed: {exc}')
+        return True
+
+    async def _sync_pointer_lock_mode_async(self):
+        page = getattr(self, 'page', None)
+        if page is None or page.is_closed():
+            return False
+        target = self.pointer_lock_mode or self._pointer_lock_mode()
+        if target not in ('fake', 'off', 'real'):
+            return False
+        await page.evaluate(f'({POINTER_LOCK_BRIDGE_JS})({target!r})')
         return True
 
     def _reset_pointer(self):
@@ -312,6 +327,15 @@ class BrowserCaptureMethod(BaseCaptureMethod):
 
     def _on_page_load(self, *_args):
         self._reset_pointer()
+        if (self._configured_pointer_lock_mode() == 'real'
+                and self.loop.is_running()
+                and self.page is not None
+                and not self.page.is_closed()):
+            self.pointer_lock_mode = self._pointer_lock_mode()
+            try:
+                asyncio.run_coroutine_threadsafe(self._sync_pointer_lock_mode_async(), self.loop)
+            except Exception as exc:
+                logger.debug(f'pointer lock reload sync failed: {exc}')
 
     def pointer_lock_steps(self, x, y) -> int:
         """Steps for one move to (x, y) under the resolved mode; the capture owns the last point."""
@@ -326,11 +350,14 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         asyncio.set_event_loop(self.loop)
         self.loop.run_forever()
 
-    def run_in_loop(self, coro):
+    def run_in_loop(self, coro, timeout=None):
         if self.loop.is_running():
             future = asyncio.run_coroutine_threadsafe(coro, self.loop)
             try:
-                return future.result()
+                return future.result(timeout=timeout)
+            except TimeoutError:
+                future.cancel()
+                logger.warning(f"Browser execution timed out after {timeout}s")
             except Exception as e:
                 logger.error(f"Browser execution error: {e}")
         return None
@@ -396,14 +423,13 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         if self.browser is None:
             raise Exception("Failed to launch system browser.")
 
-        # Resolved once: _pointer_lock_mode() reads the config live, so re-reading it per move
-        # would let the input path and the script already injected into the page disagree.
+        configured_mode = self._configured_pointer_lock_mode()
         self.pointer_lock_mode = self._pointer_lock_mode()
         await self.browser.add_init_script(script=f'({CONTEXT_MENU_SUPPRESS_JS})()')
-        if self.pointer_lock_mode in ('fake', 'off', 'real'):
+        if configured_mode in ('fake', 'off', 'real'):
             await self.browser.add_init_script(
-                script=f'({POINTER_LOCK_BRIDGE_JS})({self.pointer_lock_mode!r})')
-        logger.info(f'pointer lock mode: {self.pointer_lock_mode}')
+                script=f'({POINTER_LOCK_BRIDGE_JS})({configured_mode!r})')
+        logger.info(f'pointer lock mode: {self.pointer_lock_mode} (configured: {configured_mode})')
 
         await asyncio.sleep(0.1)
 
@@ -437,9 +463,11 @@ class BrowserCaptureMethod(BaseCaptureMethod):
 
         self.page.on('load', self._on_page_load)
         await self.page.evaluate(CONTEXT_MENU_SUPPRESS_JS)
+        self.pointer_lock_mode = self._pointer_lock_mode()
         if self.pointer_lock_mode in ('fake', 'off', 'real'):
-            # Apply bridge to reused pages loaded before the init script ran.
-            await self.page.evaluate(f'({POINTER_LOCK_BRIDGE_JS})({self.pointer_lock_mode!r})')
+            # Apply bridge to reused pages loaded before the init script ran,
+            # and sync live automation override when launched mid-task.
+            await self._sync_pointer_lock_mode_async()
         self._reset_pointer()
 
         await self.page.bring_to_front()

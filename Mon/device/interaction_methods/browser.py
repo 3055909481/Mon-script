@@ -118,11 +118,8 @@ class BrowserInteraction(BaseInteraction):
             return 1
 
     def mouse_down(self, x=-1, y=-1, name=None, key="left"):
-        button = "left"
-        if key == "right":
-            button = "right"
-        elif key == "middle":
-            button = "middle"
+        k = str(key or "left").lower()
+        button = k if k in ("left", "right", "middle") else "left"
 
         steps = self._move_steps(x, y) if (x != -1 and y != -1) else 1
 
@@ -130,22 +127,19 @@ class BrowserInteraction(BaseInteraction):
             if x != -1 and y != -1:
                 await self.capture.page.mouse.move(x, y, steps=steps)
             await self.capture.page.mouse.down(button=button)
+            self._pressed_buttons.add(button)
 
         self._run_action(_act())
-        self._pressed_buttons.add(button)
 
     def mouse_up(self, key="left"):
-        button = "left"
-        if key == "right":
-            button = "right"
-        elif key == "middle":
-            button = "middle"
+        k = str(key or "left").lower()
+        button = k if k in ("left", "right", "middle") else "left"
 
         async def _act():
             await self.capture.page.mouse.up(button=button)
+            self._pressed_buttons.discard(button)
 
         self._run_action(_act())
-        self._pressed_buttons.discard(button)
 
     def release_all(self):
         """Release only mouse buttons that were actually pressed (avoid stray right-click menu)."""
@@ -162,6 +156,10 @@ class BrowserInteraction(BaseInteraction):
                     pass
 
         self._run_action(_act())
+
+    def on_destroy(self):
+        self.release_all()
+        super().on_destroy()
 
     def move(self, x, y):
         steps = self._move_steps(x, y)

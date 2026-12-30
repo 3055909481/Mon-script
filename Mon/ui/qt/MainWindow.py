@@ -114,14 +114,22 @@ class MainWindow(KitWindow):
             (SECTION_GAME, "Game"),
             (SECTION_DEVELOP, "Develop"),
         ]
+        def _tr_section(sec_title):
+            translated = QCoreApplication.translate("MainWindow", sec_title)
+            if translated == sec_title and self.app is not None and hasattr(self.app, 'tr'):
+                app_tr = self.app.tr(sec_title)
+                if app_tr:
+                    return app_tr
+            return translated
+
         for sec_key, sec_title in nav_sections:
-            self.navigation.add_section(sec_key, QCoreApplication.translate("MainWindow", sec_title))
+            self.navigation.add_section(sec_key, _tr_section(sec_title))
         for fallback_key, fallback_title in (
             (SECTION_RUN, "Run"),
             (SECTION_GAME, "Game"),
             (SECTION_DEVELOP, "Develop"),
         ):
-            self.navigation.add_section(fallback_key, QCoreApplication.translate("MainWindow", fallback_title))
+            self.navigation.add_section(fallback_key, _tr_section(fallback_title))
         self.navigation.current_changed.connect(lambda key: self.switch_to(self._pages[key]))
         self.navigation.compact_changed.connect(self._save_navigation_state)
         self.stack = AnimatedStackedWidget(Qt.Orientation.Vertical)
@@ -614,9 +622,9 @@ class MainWindow(KitWindow):
             self._start_background_checks()
 
     def _start_background_checks(self):
-        if not is_pyappify_disabled():
-            self._startup_update_check()
-        # Shortcut creation does not depend on pyappify auto-update.
+        if is_pyappify_disabled():
+            return
+        self._startup_update_check()
         create_app_shortcut(self.basic_global_config)
 
     def _start_deferred_mcp_server(self):

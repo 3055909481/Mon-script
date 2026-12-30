@@ -68,6 +68,7 @@ class DeviceManager:
         self._managed_adb_exe = None
         self.executor = None
         self.capture_method = None
+        self.cloud_automation_active = False
         self.global_config = global_config
         self._adb_lock = threading.Lock()
         self._force_adb_scan = False
@@ -203,6 +204,14 @@ class DeviceManager:
                 and self.hwnd_window is window and window.hwnd == hwnd
                 and getattr(self.capture_method, 'hwnd_window', None) is window):
             win32gui.PostMessage(hwnd, win32con.WM_CLOSE, 0, 0)
+
+    def set_cloud_automation_active(self, active: bool) -> bool:
+        """Persist cloud automation state so restarted/switched browsers inherit it."""
+        self.cloud_automation_active = bool(active)
+        setter = getattr(self.capture_method, 'set_automation_active', None)
+        if callable(setter):
+            return bool(setter(self.cloud_automation_active))
+        return False
 
     def close(self):
         """Stop capture resources before Qt/Python teardown begins."""
@@ -1030,6 +1039,8 @@ class DeviceManager:
                     self.capture_method.close()
                 self.capture_method = BrowserCaptureMethod(
                     self.browser_config, self.exit_event, global_config=self.global_config)
+                if getattr(self, 'cloud_automation_active', False):
+                    self.capture_method._automation_active = True
                 communicate.overlay_source_changed.emit()
             if not isinstance(self.interaction, BrowserInteraction) or getattr(self.interaction, 'capture', None) is not self.capture_method:
                 self.interaction = BrowserInteraction(self.capture_method)

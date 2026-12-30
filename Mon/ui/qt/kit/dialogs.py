@@ -184,22 +184,33 @@ class Dialog(QWidget):
         if self._loop is not None:
             self._loop.quit()
 
+    def set_width(self, width: int) -> None:
+        self._width = int(width)
+        self._refit_if_visible()
+
     def _fit(self) -> None:
         self.setGeometry(self.parentWidget().rect())
-        max_width = min(self._width, max(320, self.width() - 2 * DIALOG_MARGIN))
-        if self._min_width is None:
-            self.panel.setFixedWidth(max_width)
-        else:
-            self.panel.setMinimumWidth(min(self._min_width, max_width))
-            self.panel.setMaximumWidth(max_width)
+        layout = self.panel.layout()
         scroll = self._body_scroll
         # 没说明也没内容时中间区不占位, 和原来一样标题下面直接是按钮
         scroll.setVisible(not self._content_layout.isEmpty())
         scroll.setMaximumHeight(QWIDGETSIZE_MAX)
         # 外层布局缓存着中间区上次报的高度, 内容变过要让它重新问
         scroll.updateGeometry()
-        layout = self.panel.layout()
-        width = self.panel.width()
+        if self._min_width is None:
+            desired_w = self._width
+            if self.panel.minimumWidth() == self.panel.maximumWidth() and self.panel.minimumWidth() > desired_w:
+                desired_w = self.panel.minimumWidth()
+            max_width = min(desired_w, max(320, self.width() - 2 * DIALOG_MARGIN))
+            self.panel.setFixedWidth(max_width)
+            width = max_width
+        else:
+            max_width = min(self._width, max(320, self.width() - 2 * DIALOG_MARGIN))
+            min_w = min(self._min_width, max_width)
+            self.panel.setMinimumWidth(min_w)
+            self.panel.setMaximumWidth(max_width)
+            layout.invalidate()
+            width = max(min_w, min(max_width, layout.totalSizeHint().width()))
         natural = self._panel_height(layout, width)
         room = self.height() - 2 * DIALOG_MARGIN
         if natural > room and scroll.isVisibleTo(self.panel):
