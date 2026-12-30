@@ -9,6 +9,7 @@ logger = Logger.get_logger(__name__)
 class BrowserInteraction(BaseInteraction):
     def __init__(self, capture):
         super().__init__(capture)
+        self._pressed_buttons = set()
         # We don't access self.page directly for calls, we go through capture.run_in_loop
         self.key_map = {
             "esc": "Escape",
@@ -131,6 +132,7 @@ class BrowserInteraction(BaseInteraction):
             await self.capture.page.mouse.down(button=button)
 
         self._run_action(_act())
+        self._pressed_buttons.add(button)
 
     def mouse_up(self, key="left"):
         button = "left"
@@ -141,6 +143,23 @@ class BrowserInteraction(BaseInteraction):
 
         async def _act():
             await self.capture.page.mouse.up(button=button)
+
+        self._run_action(_act())
+        self._pressed_buttons.discard(button)
+
+    def release_all(self):
+        """Release only mouse buttons that were actually pressed (avoid stray right-click menu)."""
+        buttons = list(self._pressed_buttons)
+        self._pressed_buttons.clear()
+        if not buttons:
+            return
+
+        async def _act():
+            for btn in buttons:
+                try:
+                    await self.capture.page.mouse.up(button=btn)
+                except Exception:
+                    pass
 
         self._run_action(_act())
 

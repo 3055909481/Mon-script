@@ -827,6 +827,7 @@ class TaskExecutor:
                 self.current_task = task
                 if not is_trigger_task:
                     communicate.task.emit(task)
+                    self._set_cloud_automation(True)
                 self._prepare_task_for_run(is_trigger_task)
                 if cycled or self._frame is None:
                     if self.next_frame(time_out=4) is None and is_trigger_task:
@@ -908,10 +909,21 @@ class TaskExecutor:
         task.running = False
         self.current_task = None
         if not is_trigger_task:
+            self._set_cloud_automation(False)
             communicate.task.emit(task)
         # [Mon-ext] Notify task-finish hooks after task cleanup.
         from Mon.hooks import hooks
         hooks.emit_task_finish(self, task, is_trigger_task)
+
+    def _set_cloud_automation(self, active):
+        """Cloud game: temporarily disable 'real' pointer lock during one-time tasks."""
+        try:
+            capture = getattr(getattr(self, 'device_manager', None), 'capture_method', None)
+            setter = getattr(capture, 'set_automation_active', None)
+            if callable(setter):
+                setter(active)
+        except Exception as exc:
+            logger.debug(f'set cloud automation failed: {exc}')
 
     def stop(self):
         logger.info('stop')

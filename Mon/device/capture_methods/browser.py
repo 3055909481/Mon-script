@@ -109,6 +109,96 @@ _POINTER_LOCK_MODES = {
 }
 _POINTER_LOCK_DEFAULT = 'fake'
 
+# Reversible runtime bridge: lets one-time automated tasks temporarily switch
+# a page from 'real' pointer lock to 'off' (absolute coordinates) without
+# reloading the page or changing saved settings.
+POINTER_LOCK_BRIDGE_JS = '''(initialMode) => {
+  if (!window.__monPointerLockBridge) {
+    const nativeReq = Element.prototype.requestPointerLock;
+    const nativeExit = Document.prototype.exitPointerLock;
+    const nativeDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'pointerLockElement');
+    const deny = function () {
+      return Promise.reject(new DOMException('pointer lock disabled by runtime', 'NotSupportedError'));
+    };
+    let fakeEl = null;
+    const fakeReq = function () {
+      if (fakeEl !== this) {
+        fakeEl = this;
+        document.dispatchEvent(new Event('pointerlockchange'));
+      }
+      return Promise.resolve();
+    };
+    const fakeExit = function () {
+      if (fakeEl) {
+        fakeEl = null;
+        document.dispatchEvent(new Event('pointerlockchange'));
+      }
+    };
+    const bridge = {
+      mode: null,
+      setMode(next) {
+        const target = next === 'real' ? 'real' : (next === 'fake' ? 'fake' : 'off');
+        const changed = bridge.mode !== target;
+        let nativeLocked = false;
+        try {
+          nativeLocked = !!(nativeDesc && nativeDesc.get && nativeDesc.get.call(document));
+        } catch (e) {}
+        Element.prototype.requestPointerLock = nativeReq;
+        Document.prototype.exitPointerLock = nativeExit;
+        try {
+          if (nativeDesc) {
+            Object.defineProperty(Document.prototype, 'pointerLockElement', nativeDesc);
+          }
+        } catch (e) {}
+        fakeEl = null;
+        if (target !== 'real' && nativeLocked) {
+          try { nativeExit.call(document); } catch (e) {}
+        }
+        let elFn = nativeReq;
+        if (target === 'fake') {
+          elFn = fakeReq;
+          Element.prototype.requestPointerLock = fakeReq;
+          Document.prototype.exitPointerLock = fakeExit;
+          Object.defineProperty(Document.prototype, 'pointerLockElement', {
+            configurable: true,
+            get() { return fakeEl; },
+          });
+        } else if (target === 'off') {
+          elFn = deny;
+          Element.prototype.requestPointerLock = deny;
+          if (window.HTMLElement && HTMLElement.prototype.requestPointerLock) {
+            HTMLElement.prototype.requestPointerLock = deny;
+          }
+          Document.prototype.exitPointerLock = function () {};
+          Object.defineProperty(Document.prototype, 'pointerLockElement', {
+            configurable: true,
+            get() { return null; },
+          });
+        }
+        for (const el of document.querySelectorAll('video, canvas')) {
+          if (Object.prototype.hasOwnProperty.call(el, 'requestPointerLock')) {
+            el.requestPointerLock = elFn;
+          }
+        }
+        bridge.mode = target;
+        return changed ? target : false;
+      }
+    };
+    window.__monPointerLockBridge = bridge;
+  }
+  if (initialMode) {
+    window.__monPointerLockBridge.setMode(initialMode);
+  }
+  return window.__monPointerLockBridge.mode;
+}'''
+
+CONTEXT_MENU_SUPPRESS_JS = '''() => {
+  if (window.__monNoContextMenu) return true;
+  window.__monNoContextMenu = true;
+  window.addEventListener('contextmenu', (e) => { e.preventDefault(); }, true);
+  return true;
+}'''
+
 
 class BrowserCaptureMethod(BaseCaptureMethod):
     """Run the target page in the installed Edge or Chrome, driven over the DevTools Protocol, and capture it.
@@ -170,20 +260,50 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         # remembered position from before the reload would produce a wrong step count.
         self.pointer_lock_epoch = 0
         self._last_point = (0.0, 0.0)
+        # True while a one-time automated task runs: temporarily downgrades
+        # 'real' pointer lock to 'off' (absolute coordinates) so CDP clicks
+        # do not spin the camera. Restored automatically when the task ends.
+        self._automation_active = False
 
-    def _pointer_lock_mode(self) -> str:
-        """Answer to the page's pointer lock requests: 'real', 'off', 'fake' or 'none'.
-
-        An explicit browser config 'pointer_lock_mode' wins. Otherwise the old switch still means
-        what it always did: ``fake_pointer_lock: False`` injects nothing ('none'), and its default
-        keeps answering lock requests without the OS one ('fake').
-        """
+    def _configured_pointer_lock_mode(self) -> str:
         mode = self.config.get('pointer_lock_mode')
         if mode is None:
             if not self.config.get('fake_pointer_lock', True):
                 return 'none'
             return _POINTER_LOCK_DEFAULT
         return _POINTER_LOCK_MODES.get(str(mode).strip().lower(), _POINTER_LOCK_DEFAULT)
+
+    def _pointer_lock_mode(self) -> str:
+        """Answer to the page's pointer lock requests: 'real', 'off', 'fake' or 'none'."""
+        mode = self._configured_pointer_lock_mode()
+        if mode == 'real' and getattr(self, '_automation_active', False):
+            return 'off'
+        return mode
+
+    def set_automation_active(self, active: bool) -> bool:
+        """Temporarily switch 'real' pointer lock to 'off' during one-time tasks."""
+        active = bool(active)
+        if active == getattr(self, '_automation_active', False):
+            return False
+        self._automation_active = active
+        if self._configured_pointer_lock_mode() != 'real':
+            return False
+        target = 'off' if active else 'real'
+        self.pointer_lock_mode = target
+        self._reset_pointer()
+        page = getattr(self, 'page', None)
+        if page is None or page.is_closed() or not self.loop.is_running():
+            return True
+
+        async def _switch():
+            await page.evaluate(f'({POINTER_LOCK_BRIDGE_JS})({target!r})')
+            return True
+
+        try:
+            self.run_in_loop(_switch())
+        except Exception as exc:
+            logger.debug(f'pointer lock live switch failed: {exc}')
+        return True
 
     def _reset_pointer(self):
         """Forget the last pointer position; call it whenever the page starts over."""
@@ -279,10 +399,10 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         # Resolved once: _pointer_lock_mode() reads the config live, so re-reading it per move
         # would let the input path and the script already injected into the page disagree.
         self.pointer_lock_mode = self._pointer_lock_mode()
-        if self.pointer_lock_mode == 'fake':
-            await self.browser.add_init_script(script=f'({FAKE_POINTER_LOCK_JS})()')
-        elif self.pointer_lock_mode == 'off':
-            await self.browser.add_init_script(script=f'({POINTER_LOCK_OFF_JS})()')
+        await self.browser.add_init_script(script=f'({CONTEXT_MENU_SUPPRESS_JS})()')
+        if self.pointer_lock_mode in ('fake', 'off', 'real'):
+            await self.browser.add_init_script(
+                script=f'({POINTER_LOCK_BRIDGE_JS})({self.pointer_lock_mode!r})')
         logger.info(f'pointer lock mode: {self.pointer_lock_mode}')
 
         await asyncio.sleep(0.1)
@@ -316,11 +436,10 @@ class BrowserCaptureMethod(BaseCaptureMethod):
                 await self.page.goto(url)
 
         self.page.on('load', self._on_page_load)
-        if self.pointer_lock_mode == 'fake':
-            # A reused page loaded before the init script was registered.
-            await self.page.evaluate(FAKE_POINTER_LOCK_JS)
-        elif self.pointer_lock_mode == 'off':
-            await self.page.evaluate(POINTER_LOCK_OFF_JS)
+        await self.page.evaluate(CONTEXT_MENU_SUPPRESS_JS)
+        if self.pointer_lock_mode in ('fake', 'off', 'real'):
+            # Apply bridge to reused pages loaded before the init script ran.
+            await self.page.evaluate(f'({POINTER_LOCK_BRIDGE_JS})({self.pointer_lock_mode!r})')
         self._reset_pointer()
 
         await self.page.bring_to_front()

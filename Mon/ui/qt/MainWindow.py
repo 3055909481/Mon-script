@@ -109,9 +109,19 @@ class MainWindow(KitWindow):
 
         self.navigation = NavigationView()
         kit_theme.install(self.navigation)
-        self.navigation.add_section(SECTION_RUN, QCoreApplication.translate("MainWindow", "Run"))
-        self.navigation.add_section(SECTION_GAME, QCoreApplication.translate("MainWindow", "Game"))
-        self.navigation.add_section(SECTION_DEVELOP, QCoreApplication.translate("MainWindow", "Develop"))
+        nav_sections = config.get('nav_sections') or [
+            (SECTION_RUN, "Run"),
+            (SECTION_GAME, "Game"),
+            (SECTION_DEVELOP, "Develop"),
+        ]
+        for sec_key, sec_title in nav_sections:
+            self.navigation.add_section(sec_key, QCoreApplication.translate("MainWindow", sec_title))
+        for fallback_key, fallback_title in (
+            (SECTION_RUN, "Run"),
+            (SECTION_GAME, "Game"),
+            (SECTION_DEVELOP, "Develop"),
+        ):
+            self.navigation.add_section(fallback_key, QCoreApplication.translate("MainWindow", fallback_title))
         self.navigation.current_changed.connect(lambda key: self.switch_to(self._pages[key]))
         self.navigation.compact_changed.connect(self._save_navigation_state)
         self.stack = AnimatedStackedWidget(Qt.Orientation.Vertical)
@@ -154,7 +164,8 @@ class MainWindow(KitWindow):
                     before_custom_tabs.append(tab_obj)
 
         for tab_obj in before_custom_tabs:
-            self.add_page(tab_obj, tab_obj.icon, self.app.tr(tab_obj.name), SECTION_GAME)
+            tab_section = getattr(tab_obj, 'nav_section', None) or SECTION_GAME
+            self.add_page(tab_obj, tab_obj.icon, self.app.tr(tab_obj.name), tab_section)
 
         from Mon import og
         self.imported_tabs = {}  # {file_name: tab_object}
@@ -170,7 +181,8 @@ class MainWindow(KitWindow):
             self.tasks_page = None
 
         for tab_obj in after_custom_tabs:
-            self.add_page(tab_obj, tab_obj.icon, self.app.tr(tab_obj.name), SECTION_GAME)
+            tab_section = getattr(tab_obj, 'nav_section', None) or SECTION_GAME
+            self.add_page(tab_obj, tab_obj.icon, self.app.tr(tab_obj.name), tab_section)
 
         if og.task_manager.has_custom:
             from Mon.ui.qt.tasks.EditTaskTab import EditTaskTab
@@ -226,7 +238,8 @@ class MainWindow(KitWindow):
                 if name == NOTIFICATION_OPTION_NAME:
                     notification_tab = config_tab
                 else:
-                    self.add_page(config_tab, option.icon, self.app.tr(option.name), SECTION_GAME)
+                    opt_section = getattr(option, 'nav_section', None) or SECTION_GAME
+                    self.add_page(config_tab, option.icon, self.app.tr(option.name), opt_section)
 
         if notification_tab is not None:
             self.notification_tab = notification_tab
@@ -601,9 +614,9 @@ class MainWindow(KitWindow):
             self._start_background_checks()
 
     def _start_background_checks(self):
-        if is_pyappify_disabled():
-            return
-        self._startup_update_check()
+        if not is_pyappify_disabled():
+            self._startup_update_check()
+        # Shortcut creation does not depend on pyappify auto-update.
         create_app_shortcut(self.basic_global_config)
 
     def _start_deferred_mcp_server(self):
