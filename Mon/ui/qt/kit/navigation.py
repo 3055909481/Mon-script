@@ -49,14 +49,14 @@ def _diagonal_blend(base: QPixmap, top: QPixmap, progress: float) -> QPixmap:
     return pixmap
 
 EXPANDED_WIDTH = 216
-COMPACT_WIDTH = 60
+COMPACT_WIDTH = 74
 ICON_TEXT_SPACING = 8
 COLLAPSE_DURATION = 180
 # The sidebar highlight often travels far, so it moves faster than tab indicators.
 NAV_INDICATOR_DURATION = 150
 SIDEBAR_PADDING = 10
-# Centers the 18px icon in a COMPACT_WIDTH rail, so the icon never moves.
-ICON_LEFT = (COMPACT_WIDTH - 2 * SIDEBAR_PADDING - 18) // 2
+# Centers the 18px icon in the 40px compact pill (74 - 2*10 padding - 4 gap - 10 scrollbar).
+ICON_LEFT = 11
 
 
 class NavItem(QPushButton):
@@ -90,7 +90,7 @@ class NavItem(QPushButton):
         # Fixed margins and a trailing spacer keep the icon in place while the
         # sidebar width animates and the label is hidden.
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(ICON_LEFT, 0, 12, 0)
+        layout.setContentsMargins(ICON_LEFT, 0, ICON_LEFT, 0)
         layout.setSpacing(ICON_TEXT_SPACING)
         layout.addWidget(self.icon_label)
         layout.addWidget(self.text_label, 1)
@@ -211,7 +211,7 @@ class NavigationView(QWidget):
         contents.setObjectName("scrollContents")
         scroll.setWidget(contents)
         self._sections_layout = QVBoxLayout(contents)
-        self._sections_layout.setContentsMargins(0, 0, 0, 0)
+        self._sections_layout.setContentsMargins(0, 0, 4, 0)
         self._sections_layout.setSpacing(0)
         self._sections_layout.addStretch(1)
 

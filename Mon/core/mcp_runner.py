@@ -4,6 +4,7 @@ import ast
 import hashlib
 import importlib.util
 import inspect
+import io
 import json
 import math
 import re
@@ -14,6 +15,7 @@ import time
 import traceback
 import uuid
 from concurrent.futures import CancelledError
+from datetime import datetime
 from pathlib import Path
 
 from Mon.core.code_runner import capture_output
@@ -549,6 +551,102 @@ class McpTaskRunner:
         image.save(path)
         return {'path': str(path), 'captured_at': captured_at, 'cached': cached,
                 'width': image.width, 'height': image.height}
+
+    def _screenshot_dir(self) -> Path:
+        folder = getattr(self.screenshot_service, 'screenshot_folder', None)
+        if not folder:
+            raise RuntimeError('Screenshot directory is not configured')
+        return Path(folder).resolve()
+
+    def list_screenshots(self, limit: int = 30, contains: str | None = None,
+                         subdir: str | None = None) -> dict:
+        """List saved diagnostic/error screenshots newest-first without taking executor ownership."""
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 200:
+            raise ValueError('limit must be an integer between 1 and 200')
+        if contains is not None and not isinstance(contains, str):
+            raise ValueError('contains must be a string')
+        if subdir is not None and not isinstance(subdir, str):
+            raise ValueError('subdir must be a string')
+
+        root = self._screenshot_dir()
+        search_root = (root / subdir).resolve() if subdir else root
+        if search_root != root and root not in search_root.parents:
+            raise ValueError('subdir must be inside the screenshot directory')
+
+        allowed_ext = {'.png', '.jpg', '.jpeg', '.webp'}
+        needle = contains.casefold() if contains else None
+        entries = []
+        if search_root.is_dir():
+            for path in search_root.rglob('*'):
+                if not path.is_file() or path.suffix.lower() not in allowed_ext:
+                    continue
+                rel_posix = path.relative_to(root).as_posix()
+                if needle is not None and needle not in rel_posix.casefold():
+                    continue
+                try:
+                    st = path.stat()
+                except OSError:
+                    continue
+                entries.append((st.st_mtime, st.st_size, rel_posix, path))
+
+        entries.sort(key=lambda item: item[0], reverse=True)
+        selected = entries[:limit]
+        return {
+            'directory': str(root),
+            'subdir': subdir,
+            'contains': contains,
+            'total_matched': len(entries),
+            'returned': len(selected),
+            'files': [
+                {
+                    'file': rel_posix,
+                    'path': str(path),
+                    'size': size,
+                    'modified_at': datetime.fromtimestamp(mtime).isoformat(timespec='seconds'),
+                }
+                for mtime, size, rel_posix, path in selected
+            ],
+        }
+
+    def read_screenshot(self, file: str, max_width: int = 1280,
+                        format: str = 'jpeg', quality: int = 85) -> tuple[bytes, str]:
+        """Read a saved screenshot inside the screenshot directory and return ``(bytes, format)``."""
+        if not isinstance(file, str) or not file.strip():
+            raise ValueError('file must be a nonempty string')
+        if not isinstance(max_width, int) or isinstance(max_width, bool) or not 0 <= max_width <= 4096:
+            raise ValueError('max_width must be an integer between 0 and 4096')
+        if not isinstance(quality, int) or isinstance(quality, bool) or not 10 <= quality <= 95:
+            raise ValueError('quality must be an integer between 10 and 95')
+        fmt_raw = str(format or 'jpeg').strip().lower()
+        if fmt_raw in ('jpeg', 'jpg'):
+            fmt = 'jpeg'
+        elif fmt_raw == 'png':
+            fmt = 'png'
+        else:
+            raise ValueError("format must be 'jpeg' or 'png'")
+
+        root = self._screenshot_dir()
+        target = (root / file).resolve()
+        if root not in target.parents:
+            raise ValueError('file must be inside the screenshot directory')
+        if target.suffix.lower() not in {'.png', '.jpg', '.jpeg', '.webp'}:
+            raise ValueError('Only image files (.png, .jpg, .jpeg, .webp) can be read')
+        if not target.is_file():
+            raise FileNotFoundError(f'Screenshot not found: {target}')
+
+        from PIL import Image as PILImage
+        with PILImage.open(target) as img:
+            if max_width > 0 and img.width > max_width:
+                new_h = max(1, round(img.height * max_width / img.width))
+                img = img.resize((max_width, new_h), PILImage.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            if fmt == 'jpeg':
+                if img.mode != 'RGB':
+                    img = img.convert('RGB')
+                img.save(buf, format='JPEG', quality=quality, optimize=True)
+            else:
+                img.save(buf, format='PNG', optimize=True)
+            return buf.getvalue(), fmt
 
     def _observation_finished(self, job):
         with self._lock:

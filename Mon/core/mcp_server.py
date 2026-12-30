@@ -161,6 +161,7 @@ def create_mcp_app(runner, token, port, request_exit=None, host='127.0.0.1'):
     normalized_host = _normalize_mcp_host(host)
     try:
         from mcp.server import MCPServer
+        from mcp.server.mcpserver import Image
         from mcp.server.transport_security import TransportSecuritySettings
     except ImportError as error:
         raise RuntimeError("The required MCP dependency is missing or incompatible. Reinstall this project's pinned app dependencies.") from error
@@ -188,6 +189,8 @@ def create_mcp_app(runner, token, port, request_exit=None, host='127.0.0.1'):
         'Read logs and screenshots directly from the returned local paths. '
         'Call get_runtime_log to read the decrypted runtime log tail (optionally '
         'filtered by level, contains, or another .log file) without taking executor ownership. '
+        'Call list_screenshots and get_screenshot to browse and fetch saved error/diagnostic '
+        'screenshots read-only without interrupting running tasks. '
         'Use assertions in run() to verify success. A stopping run still owns the executor. '
         'If runtime state cannot be cleared or reset, code is stuck, or cached dependencies '
         'require a restart, call exit_process with the reason. Wait for the returned PID '
@@ -300,6 +303,26 @@ def create_mcp_app(runner, token, port, request_exit=None, host='127.0.0.1'):
         this never starts, stops, or reloads a task.
         """
         return await asyncio.to_thread(runner.runtime_log, lines, level, contains, file)
+
+    @mcp.tool()
+    async def list_screenshots(limit: int = 30, contains: str | None = None,
+                               subdir: str | None = None) -> dict[str, Any]:
+        """List saved error/diagnostic screenshots newest-first without taking executor ownership.
+
+        ``limit`` is limited to 1..200. ``contains`` filters by case-insensitive substring
+        of the relative path, and ``subdir`` narrows the search inside the screenshot directory.
+        """
+        return await asyncio.to_thread(runner.list_screenshots, limit, contains, subdir)
+
+    @mcp.tool()
+    async def get_screenshot(file: str, max_width: int = 1280,
+                             format: str = 'jpeg', quality: int = 85) -> Image:
+        """Fetch a saved screenshot image by relative path from ``list_screenshots``.
+
+        Read-only: works over LAN MCP and never interrupts running tasks.
+        """
+        data, fmt = await asyncio.to_thread(runner.read_screenshot, file, max_width, format, quality)
+        return Image(data=data, format=fmt)
 
     if _is_loopback_host(normalized_host):
         allowed_hosts = [f'127.0.0.1:{port}', f'localhost:{port}']

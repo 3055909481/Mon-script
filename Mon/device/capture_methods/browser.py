@@ -461,7 +461,8 @@ class BrowserCaptureMethod(BaseCaptureMethod):
             if url:
                 await self.page.goto(url)
 
-        self.page.on('load', self._on_page_load)
+        if callable(getattr(self.page, 'on', None)):
+            self.page.on('load', self._on_page_load)
         await self.page.evaluate(CONTEXT_MENU_SUPPRESS_JS)
         self.pointer_lock_mode = self._pointer_lock_mode()
         if self.pointer_lock_mode in ('fake', 'off', 'real'):

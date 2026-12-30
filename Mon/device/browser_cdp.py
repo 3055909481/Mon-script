@@ -502,6 +502,7 @@ class Page:
         self._contexts = {}  # frame id -> (session, execution context id)
         self._changed = asyncio.Event()
         self._loaded = set()  # loader ids of main-frame documents that fired load
+        self._event_handlers = {}
         self._closed = False
         self._ready = asyncio.get_running_loop().create_future()
         self._initial_url = target_info.get('url', '')
@@ -525,6 +526,31 @@ class Page:
 
     def is_closed(self):
         return self._closed
+
+    def on(self, event, handler):
+        self._event_handlers.setdefault(event, []).append(handler)
+
+    def remove_listener(self, event, handler):
+        handlers = self._event_handlers.get(event)
+        if handlers and handler in handlers:
+            handlers.remove(handler)
+
+    def _emit(self, event, *args):
+        for handler in list(self._event_handlers.get(event, ())):
+            try:
+                handler(*args)
+            except Exception as error:
+                logger.debug(f'page event {event!r} handler failed: {error}')
+
+    async def reload(self, wait_until='load', timeout=30000):
+        """Reload the current document via CDP."""
+        try:
+            await asyncio.wait_for(
+                self._session.send('Page.reload'),
+                timeout / 1000 if timeout else None,
+            )
+        except asyncio.TimeoutError:
+            raise TimeoutError(f'Reloading {self.url} took longer than {timeout} ms') from None
 
     async def evaluate(self, expression, arg=_NO_ARG):
         return await self._main_frame.evaluate(expression, arg)
@@ -724,6 +750,7 @@ class Page:
         if params.get('name') == 'load' and self._main_frame and params.get('frameId') == self._main_frame.id:
             self._loaded.add(params.get('loaderId'))
             self._notify()
+            self._emit('load', self)
 
     def _on_context_created(self, session, params):
         context = params['context']
