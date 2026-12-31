@@ -502,6 +502,7 @@ class Page:
         self._contexts = {}  # frame id -> (session, execution context id)
         self._changed = asyncio.Event()
         self._loaded = set()  # loader ids of main-frame documents that fired load
+        self._dom_loaded = set()  # loader ids of main-frame documents that fired DOMContentLoaded
         self._event_handlers = {}
         self._closed = False
         self._ready = asyncio.get_running_loop().create_future()
@@ -543,10 +544,28 @@ class Page:
                 logger.debug(f'page event {event!r} handler failed: {error}')
 
     async def reload(self, wait_until='load', timeout=30000):
-        """Reload the current document via CDP."""
+        """Reload the current document via CDP and optionally wait for lifecycle completion."""
+        old_loader = self._main_frame._loader_id if self._main_frame else None
         try:
+            async def _do_reload():
+                await self._session.send('Page.reload')
+                if wait_until == 'commit':
+                    return
+                target_set = self._dom_loaded if wait_until == 'domcontentloaded' else self._loaded
+                while True:
+                    if self._closed:
+                        raise ClosedError('Page closed while reloading')
+                    loader = self._main_frame._loader_id if self._main_frame else None
+                    if loader and loader != old_loader and loader in target_set:
+                        return
+                    self._changed.clear()
+                    loader = self._main_frame._loader_id if self._main_frame else None
+                    if loader and loader != old_loader and loader in target_set:
+                        return
+                    await self._changed.wait()
+
             await asyncio.wait_for(
-                self._session.send('Page.reload'),
+                _do_reload(),
                 timeout / 1000 if timeout else None,
             )
         except asyncio.TimeoutError:
@@ -747,10 +766,16 @@ class Page:
         self._notify()
 
     def _on_lifecycle(self, params):
-        if params.get('name') == 'load' and self._main_frame and params.get('frameId') == self._main_frame.id:
-            self._loaded.add(params.get('loaderId'))
-            self._notify()
-            self._emit('load', self)
+        name = params.get('name')
+        if self._main_frame and params.get('frameId') == self._main_frame.id:
+            if name == 'DOMContentLoaded':
+                self._dom_loaded.add(params.get('loaderId'))
+                self._notify()
+                self._emit('domcontentloaded', self)
+            elif name == 'load':
+                self._loaded.add(params.get('loaderId'))
+                self._notify()
+                self._emit('load', self)
 
     def _on_context_created(self, session, params):
         context = params['context']
@@ -777,6 +802,7 @@ class Page:
             session.dispose()
         if not self._ready.done():
             self._ready.set_result(None)
+        self._event_handlers.clear()
         self._notify()
 
     def _descendants(self, frame):

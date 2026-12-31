@@ -250,8 +250,10 @@ class BrowserCaptureMethod(BaseCaptureMethod):
         self.latest_frame = None
         self.wgc_capture = None
         self.loop = asyncio.new_event_loop()
+        self._loop_ready = threading.Event()
         self.loop_thread = threading.Thread(target=self._start_loop, daemon=True, name="BrowserLoop")
         self.loop_thread.start()
+        self._loop_ready.wait(timeout=5.0)
 
         self.hwnd = 0
         self.x_offset = 0
@@ -333,7 +335,8 @@ class BrowserCaptureMethod(BaseCaptureMethod):
                 and not self.page.is_closed()):
             self.pointer_lock_mode = self._pointer_lock_mode()
             try:
-                asyncio.run_coroutine_threadsafe(self._sync_pointer_lock_mode_async(), self.loop)
+                future = asyncio.run_coroutine_threadsafe(self._sync_pointer_lock_mode_async(), self.loop)
+                future.add_done_callback(lambda f: f.cancelled() or f.exception() and logger.debug(f'pointer lock reload sync failed: {f.exception()}'))
             except Exception as exc:
                 logger.debug(f'pointer lock reload sync failed: {exc}')
 
@@ -348,6 +351,7 @@ class BrowserCaptureMethod(BaseCaptureMethod):
 
     def _start_loop(self):
         asyncio.set_event_loop(self.loop)
+        self.loop.call_soon(self._loop_ready.set)
         self.loop.run_forever()
 
     def run_in_loop(self, coro, timeout=None):
@@ -360,6 +364,12 @@ class BrowserCaptureMethod(BaseCaptureMethod):
                 logger.warning(f"Browser execution timed out after {timeout}s")
             except Exception as e:
                 logger.error(f"Browser execution error: {e}")
+            return None
+        try:
+            coro.close()
+        except Exception:
+            pass
+        logger.warning("BrowserLoop is not running; skipped coroutine")
         return None
 
     async def _start_browser_async(self):

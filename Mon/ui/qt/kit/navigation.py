@@ -251,6 +251,8 @@ class NavigationView(QWidget):
         header = Label(title or "", "section", box)
         header.setContentsMargins(12, 6, 0, 6)
         header.setProperty("fullText", header.text())
+        if self._compact:
+            header.setText("")
         header.setVisible(bool(title))
         if title:
             # Keep the header's height when its text is hidden in the icon rail.
@@ -328,6 +330,8 @@ class NavigationView(QWidget):
             return
         self._compact = compact
         self.collapse_button.setText(self.tr("Expand") if compact else self.tr("Collapse"))
+        # Match QScrollArea's scrollbar (10px) + sections right margin (4px) so bottom items stay aligned.
+        self._bottom.setContentsMargins(0, 0, 14 if compact else 0, 0)
         target = COMPACT_WIDTH if compact else EXPANDED_WIDTH
         self._animation.stop()
         if compact:

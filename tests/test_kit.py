@@ -67,7 +67,7 @@ class KitTestCase(unittest.TestCase):
 class TestMinimalQtOnly(unittest.TestCase):
     def test_code_and_tests_import_only_ok_pyside_minimal_modules(self):
         used = {}
-        for folder in (ROOT / "ok", ROOT / "tests"):
+        for folder in (ROOT / "Mon", ROOT / "tests"):
             for path in folder.rglob("*.py"):
                 if path.name == "resources.py":
                     continue

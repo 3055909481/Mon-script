@@ -578,7 +578,13 @@ class McpTaskRunner:
         entries = []
         if search_root.is_dir():
             for path in search_root.rglob('*'):
-                if not path.is_file() or path.suffix.lower() not in allowed_ext:
+                if path.is_symlink() or not path.is_file() or path.suffix.lower() not in allowed_ext:
+                    continue
+                try:
+                    resolved = path.resolve()
+                except OSError:
+                    continue
+                if root not in resolved.parents:
                     continue
                 rel_posix = path.relative_to(root).as_posix()
                 if needle is not None and needle not in rel_posix.casefold():
@@ -633,20 +639,34 @@ class McpTaskRunner:
             raise ValueError('Only image files (.png, .jpg, .jpeg, .webp) can be read')
         if not target.is_file():
             raise FileNotFoundError(f'Screenshot not found: {target}')
+        if target.stat().st_size > 32 * 1024 * 1024:
+            raise ValueError('Screenshot file exceeds 32 MB limit')
 
-        from PIL import Image as PILImage
-        with PILImage.open(target) as img:
-            if max_width > 0 and img.width > max_width:
-                new_h = max(1, round(img.height * max_width / img.width))
-                img = img.resize((max_width, new_h), PILImage.Resampling.LANCZOS)
-            buf = io.BytesIO()
-            if fmt == 'jpeg':
-                if img.mode != 'RGB':
-                    img = img.convert('RGB')
-                img.save(buf, format='JPEG', quality=quality, optimize=True)
-            else:
-                img.save(buf, format='PNG', optimize=True)
-            return buf.getvalue(), fmt
+        from PIL import Image as PILImage, UnidentifiedImageError
+        last_err = None
+        for attempt in range(2):
+            try:
+                with PILImage.open(target) as img:
+                    if max_width > 0 and max(img.width, img.height) > max_width:
+                        scale = max_width / float(max(img.width, img.height))
+                        new_w = max(1, round(img.width * scale))
+                        new_h = max(1, round(img.height * scale))
+                        img = img.resize((new_w, new_h), PILImage.Resampling.LANCZOS)
+                    buf = io.BytesIO()
+                    if fmt == 'jpeg':
+                        if img.mode != 'RGB':
+                            img = img.convert('RGB')
+                        img.save(buf, format='JPEG', quality=quality, optimize=True)
+                    else:
+                        img.save(buf, format='PNG', compress_level=6)
+                    return buf.getvalue(), fmt
+            except (UnidentifiedImageError, OSError) as err:
+                last_err = err
+                if attempt == 0:
+                    time.sleep(0.1)
+                    continue
+                raise
+        raise last_err
 
     def _observation_finished(self, job):
         with self._lock:
