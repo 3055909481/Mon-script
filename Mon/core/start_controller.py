@@ -577,6 +577,8 @@ class StartController:
                 if min_size:
                     error += self.tr(', the supported min resolution is {min_size}').format(
                         min_size=f'{min_size[0]}x{min_size[1]}')
+                if hint := supported_resolution.get('hint'):
+                    error += f', {hint}'
         if error and not auto_resize_enabled:
             logger.info(f'check_resolution: {error}')
             alert_info(error)

@@ -36,6 +36,21 @@ def open_log_folder() -> None:
     open_explorer_folder(Path.cwd() / "logs")
 
 
+def open_log_export(button=None) -> None:
+    """Open the app's log export dialog when ``log_export`` is configured; else fall back to export_logs()."""
+    import importlib
+    from Mon import og
+    spec = (og.config or {}).get('log_export')
+    if button is not None and spec and isinstance(spec, (list, tuple)) and len(spec) == 2:
+        module_name, function_name = spec
+        try:
+            getattr(importlib.import_module(module_name), function_name)(button)
+            return
+        except Exception as e:
+            logger.error(f"open_log_export custom dialog failed, falling back: {e}")
+    export_logs()
+
+
 _export_lock = threading.Lock()
 
 

@@ -1,5 +1,6 @@
 from PySide6.QtCore import Qt, QObject, QEvent
 from PySide6.QtWidgets import QApplication
+from shiboken6 import isValid
 
 
 class GlobalMouseButtonFilter(QObject):
@@ -40,3 +41,13 @@ def ensure_global_filter():
     if app is not None and _global_mouse_filter is None:
         _global_mouse_filter = GlobalMouseButtonFilter(app)
         app.installEventFilter(_global_mouse_filter)
+        app.aboutToQuit.connect(_remove_global_filter)
+
+
+def _remove_global_filter():
+    """Stop filtering once the event loop ends: tearing widgets down re-enters Python filters recursively."""
+    global _global_mouse_filter
+    app = QApplication.instance()
+    if app is not None and _global_mouse_filter is not None and isValid(_global_mouse_filter):
+        app.removeEventFilter(_global_mouse_filter)
+    _global_mouse_filter = None
