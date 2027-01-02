@@ -468,10 +468,16 @@ class HwndWindow:
         )
 
     def do_update_window_size(self):
-        if self.device_manager and getattr(self.device_manager, 'capture_method', None):
-            from Mon.device.capture_methods.browser import BrowserCaptureMethod
-            if isinstance(self.device_manager.capture_method, BrowserCaptureMethod):
-                return
+        if self.device_manager:
+            cm = getattr(self.device_manager, 'capture_method', None)
+            if cm is not None:
+                from Mon.device.capture_methods.browser import BrowserCaptureMethod
+                if isinstance(cm, BrowserCaptureMethod):
+                    return
+            if callable(getattr(self.device_manager, 'get_preferred_device', None)):
+                pref = self.device_manager.get_preferred_device()
+                if isinstance(pref, dict) and pref.get('device') == 'browser':
+                    return
         try:
             changed = False
             exists = False
@@ -552,6 +558,7 @@ class HwndWindow:
                     else:
                         communicate.notification.emit('Game Exited', None, True, True, None, None, None)
                     self.hwnd = 0
+                    self.exe_full_path = None
                     visible = False
                 if visible != self.visible:
                     self.visible = visible
@@ -577,7 +584,7 @@ class HwndWindow:
                     changed = True
                 if changed:
                     device = self.device_manager.get_preferred_device()
-                    if device:
+                    if device and device.get('device') == 'windows':
                         logger.info(f"hwnd changed,connected:{self.exists}")
                         device['connected'] = self.exists
                         device['width'] = width

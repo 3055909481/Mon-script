@@ -84,7 +84,7 @@ def capture_options(device_manager, device: dict):
         if emulator.type == Emulator.MuMuPlayer12 and "MuMuPlayerGlobal" not in emulator.path:
             options.append((_t("SelectCaptureListView", "Ipc (MuMuPlayer12 version >= 4.0)"), "", None))
             names.append("ipc")
-            return options, 0 if device_manager.config.get('capture') == 'adb' else 1, names
+            return options, 1 if device_manager.get_preferred_capture() == 'ipc' else 0, names
     return options, 0, names
 
 
@@ -253,14 +253,20 @@ class ConnectionPopover(Popover):
     def _on_window_picked(self, index: int) -> None:
         from Mon import og
         if 0 <= index < len(self._devices):
-            og.device_manager.set_preferred_device(index=index)
+            og.device_manager.set_preferred_device(imei=self._devices[index]['imei'])
             self._refresh_device_state()
             self.changed.emit()
 
     def _refresh_devices(self) -> None:
         from Mon import og
+        dm = og.device_manager
         self.refresh_button.setEnabled(False)
-        og.device_manager.refresh(force_adb=True)
+        pref = dm.get_preferred_device() if callable(getattr(dm, 'get_preferred_device', None)) else None
+        force_adb = bool(
+            getattr(dm, 'adb_capture_config', None) is not None
+            and isinstance(pref, dict) and pref.get('device') == 'adb'
+        )
+        dm.refresh(force_adb=force_adb, manual=True)
 
     def _on_capture_picked(self, index: int) -> None:
         from Mon import og

@@ -302,19 +302,21 @@ class DeviceManager:
         self.config['selected_exe'] = exe
         self.config['selected_hwnd'] = hwnd
 
-    def refresh(self, force_adb=False):
+    def refresh(self, force_adb=False, manual=False):
         logger.debug('calling refresh')
         if force_adb:
             self._force_adb_scan = True
+        if manual or force_adb:
+            self._manual_refresh = True
         return self.handler.post(self.do_refresh, remove_existing=True, skip_if_running=True)
 
     def _idle_refresh_skipped(self):
         """Whether this periodic refresh must be skipped because nothing is running.
 
-        An explicit ADB scan request always wins, so the manual refresh button and
-        task-driven refreshes keep working.
+        An explicit manual refresh or ADB scan request always wins, so the manual
+        refresh button and task-driven refreshes keep working.
         """
-        if bool(getattr(self, '_force_adb_scan', False)):
+        if bool(getattr(self, '_force_adb_scan', False)) or bool(getattr(self, '_manual_refresh', False)):
             return False
         try:
             from Mon.device.capture_methods.hwnd_window import idle_device_refresh_skipped
@@ -329,8 +331,9 @@ class DeviceManager:
         PC-only installs keep an ``adb`` config section, so the previous behaviour
         started the bundled adb.exe server and probed emulator ports on every
         startup/hourly refresh even when the game is a plain Windows client.
-        Only scan ADB when it is actually in use (explicit refresh, adb capture or
-        an adb preferred device) or when the install has no Windows capture config.
+        Only scan ADB when it is actually in use (explicit force_adb, preferred
+        device is adb, or preferred capture is adb) or when the install has no
+        Windows capture config.
         """
         if self.adb_capture_config is None:
             return False
@@ -338,11 +341,13 @@ class DeviceManager:
             return True
         if self.windows_capture_config is None:
             return True
-        if self.config.get('capture') == 'adb':
-            return True
         preferred = self.config.get('preferred') or ''
         device = self.device_dict.get(preferred) if preferred else None
-        return bool(isinstance(device, dict) and device.get('device') == 'adb')
+        if isinstance(device, dict) and device.get('device') == 'adb':
+            return True
+        if not preferred and self.config.get('capture') == 'adb':
+            return True
+        return False
 
     @property
     def adb(self):
@@ -533,12 +538,21 @@ class DeviceManager:
             logger.debug('idle: skip device refresh')
             communicate.adb_devices.emit(True)
             return
+        self._manual_refresh = False
         try:
             force_adb = bool(getattr(self, '_force_adb_scan', False))
             self._force_adb_scan = False
             if self._should_scan_adb(force_adb):
+                for key in [k for k, v in list(self.device_dict.items())
+                            if isinstance(v, dict) and v.get('device') == 'adb']:
+                    if not current or key != self.config.get('preferred'):
+                        del self.device_dict[key]
                 self.refresh_emulators(current)
                 self.refresh_phones(current)
+            elif self.adb_capture_config is None:
+                for key in [k for k, v in list(self.device_dict.items())
+                            if isinstance(v, dict) and v.get('device') == 'adb']:
+                    del self.device_dict[key]
         except Exception as e:
             logger.error('ADB refresh error', e)
 
@@ -702,7 +716,8 @@ class DeviceManager:
             self.config["preferred"] = imei
             if preferred.get('device') == 'windows' and preferred.get('real_hwnd'):
                 self.select_hwnd(preferred.get('exe'), preferred.get('real_hwnd'))
-            self.start()
+            if not getattr(self, '_in_do_start', False):
+                self.start()
         logger.debug(f'preferred device: {preferred}')
 
     def shell_device(self, device, *args, **kwargs):
@@ -961,6 +976,14 @@ class DeviceManager:
                 selected_method = saved_windows
             elif valid_methods:
                 selected_method = valid_methods[0]
+        if self.capture_method is not None:
+            from Mon.device.capture_methods.base import BaseWindowsCaptureMethod
+            if not isinstance(self.capture_method, BaseWindowsCaptureMethod):
+                try:
+                    self.capture_method.close()
+                except Exception as e:
+                    logger.debug('closing previous non-windows capture failed: %s', e)
+                self.capture_method = None
         self.capture_method = update_capture_method(self.windows_capture_config, self.capture_method, self.hwnd_window,
                                                     exit_event=self.exit_event, selected_method=selected_method)
         if self.capture_method is None:
@@ -1010,10 +1033,21 @@ class DeviceManager:
         preferred = self.get_preferred_device()
         if preferred is None:
             if self.device_dict:
-                self.set_preferred_device()
-            if notify:
-                communicate.adb_devices.emit(True)
-            return
+                before = self.config.get('preferred')
+                self._in_do_start = True
+                try:
+                    self.set_preferred_device()
+                finally:
+                    self._in_do_start = False
+                preferred = self.get_preferred_device()
+                if preferred is None or self.config.get('preferred') == before:
+                    if notify:
+                        communicate.adb_devices.emit(True)
+                    return
+            else:
+                if notify:
+                    communicate.adb_devices.emit(True)
+                return
 
         # Give the PC window tracker back first; the ChildSession capture swaps it out again.
         self._leave_child_session()
