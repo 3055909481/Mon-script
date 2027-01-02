@@ -716,8 +716,7 @@ class DeviceManager:
             self.config["preferred"] = imei
             if preferred.get('device') == 'windows' and preferred.get('real_hwnd'):
                 self.select_hwnd(preferred.get('exe'), preferred.get('real_hwnd'))
-            if not getattr(self, '_in_do_start', False):
-                self.start()
+            self.start()
         logger.debug(f'preferred device: {preferred}')
 
     def shell_device(self, device, *args, **kwargs):
@@ -1033,21 +1032,10 @@ class DeviceManager:
         preferred = self.get_preferred_device()
         if preferred is None:
             if self.device_dict:
-                before = self.config.get('preferred')
-                self._in_do_start = True
-                try:
-                    self.set_preferred_device()
-                finally:
-                    self._in_do_start = False
-                preferred = self.get_preferred_device()
-                if preferred is None or self.config.get('preferred') == before:
-                    if notify:
-                        communicate.adb_devices.emit(True)
-                    return
-            else:
-                if notify:
-                    communicate.adb_devices.emit(True)
-                return
+                self.set_preferred_device()
+            if notify:
+                communicate.adb_devices.emit(True)
+            return
 
         # Give the PC window tracker back first; the ChildSession capture swaps it out again.
         self._leave_child_session()
@@ -1146,7 +1134,8 @@ class DeviceManager:
     def _leave_child_session(self):
         """Give the host window tracker back when the ChildSession capture is not in use."""
         from Mon.device.capture_methods.child_session import ChildSessionWindow
-        if isinstance(self.hwnd_window, ChildSessionWindow):
+        hwnd_window = getattr(self, 'hwnd_window', None)
+        if isinstance(hwnd_window, ChildSessionWindow):
             self.hwnd_window = self._pc_hwnd_window
             self._pc_hwnd_window = None
 
